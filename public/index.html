@@ -193,7 +193,6 @@ button{cursor:pointer}
         $("meUser").textContent = "в сети";
         $("meAv").textContent = initial(state.username);
         $("meAv").style.background = colorFor(state.username);
-        socket.send(JSON.stringify({ type: 'get_online' }));
       }
 
       if (msg.type === 'error') {
@@ -201,7 +200,7 @@ button{cursor:pointer}
         localStorage.removeItem("kv_auth");
       }
 
-      if (msg.type === 'online_list') {
+      if (msg.type === 'online') {
         state.onlineUsers = msg.users.filter(u => u !== state.username);
         renderList();
       }
@@ -274,7 +273,7 @@ button{cursor:pointer}
     $("hav").textContent = initial(username);
     $("hnm").textContent = "@" + username;
     $("hst").textContent = "онлайн";
-    socket.send(JSON.stringify({ type: 'history', with: username }));
+    socket.send(JSON.stringify({ type: 'get_history', with: username }));
     renderList();
     $("inp").focus();
   }
