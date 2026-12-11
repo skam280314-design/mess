@@ -70,6 +70,11 @@ button{cursor:pointer}
 .m.i{align-self:flex-start}
 .m small{display:inline;float:right;margin:8px 0 -3px 10px;font-size:12px;color:var(--sub)}
 .m.o small{color:#5cae5a}
+.m img{max-width:100%;border-radius:8px;display:block;margin-bottom:4px;cursor:pointer}
+.m video{max-width:100%;border-radius:8px;display:block;margin-bottom:4px}
+.m audio{width:100%;margin-bottom:4px}
+.m .file{display:flex;gap:10px;align-items:center;padding:6px;background:rgba(0,0,0,.03);border-radius:8px;margin-bottom:4px;text-decoration:none;color:inherit}
+.m .file .fi{width:36px;height:36px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#fff;font-size:16px;flex:none}
 .bar{display:flex;gap:8px;padding:8px 12px;align-items:flex-end;background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border-top:1px solid var(--glass-b)}
 .inb{flex:1;min-width:0;display:flex;align-items:center;gap:2px;background:var(--in);border-radius:24px;padding:0 4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .inb textarea{flex:1;min-width:0;background:none;border:0;padding:13px 6px;outline:0;resize:none;max-height:140px;font:inherit;color:inherit;line-height:1.35}
@@ -96,6 +101,14 @@ button{cursor:pointer}
 .mi{display:flex;align-items:center;gap:18px;width:100%;border:0;background:none;padding:12px 10px;border-radius:12px;text-align:left;font-size:16px;transition:background .15s}
 .mi:hover{background:var(--hover)}
 .sec{color:var(--acc);font-weight:500;font-size:15px;margin:18px 0 4px}
+.profile-modal{text-align:center}
+.profile-modal .av{width:120px;height:120px;font-size:44px;margin:0 auto 12px}
+.profile-modal .pname{font-size:22px;font-weight:500;margin-bottom:4px}
+.profile-modal .puser{color:var(--sub);font-size:15px}
+.profile-modal .pstatus{margin-top:8px;color:var(--acc);font-size:14px}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:100;display:flex;justify-content:center;align-items:center;padding:20px}
+.viewer img,.viewer video{max-width:95%;max-height:95%;border-radius:8px}
+.viewer .close{position:absolute;top:20px;right:20px;background:rgba(255,255,255,.2);border:0;color:#fff;width:48px;height:48px;border-radius:50%;font-size:24px;cursor:pointer}
 @media(max-width:760px){.pn{height:100%;border-radius:0}.side{width:100%}.main{position:fixed;inset:0;padding-top:var(--safe-t);padding-bottom:var(--safe-b);transform:translateX(100%);transition:transform .22s}.open .main{transform:none}.back{display:grid}}
 </style>
 </head>
@@ -123,11 +136,16 @@ button{cursor:pointer}
   <section class="main">
     <div class="head" id="head" hidden>
       <button class="ib back" id="back">←</button>
-      <div class="av" id="hav"></div>
-      <div style="flex:1;min-width:0"><div class="nm" id="hnm"></div><div class="sub" id="hst">онлайн</div></div>
+      <div class="av" id="hav" style="cursor:pointer"></div>
+      <div style="flex:1;min-width:0;cursor:pointer" id="headInfo">
+        <div class="nm" id="hnm"></div>
+        <div class="sub" id="hst">онлайн</div>
+      </div>
     </div>
     <div class="msgs" id="msgs"><div style="margin:auto;color:var(--sub)">Выберите, кому написать</div></div>
     <div class="bar" id="bar" hidden>
+      <button class="ib" id="attachBtn">📎</button>
+      <input type="file" id="fileInput" hidden>
       <div class="inb"><textarea id="inp" rows="1" placeholder="Написать сообщение…"></textarea></div>
       <button class="ib rb" id="go">➤</button>
     </div>
@@ -155,6 +173,22 @@ button{cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="profileModal" hidden>
+  <div class="pn profile-modal">
+    <div style="display:flex;justify-content:flex-end"><button class="ib" id="pclose">✕</button></div>
+    <div class="av" id="pAv"></div>
+    <div class="pname" id="pName"></div>
+    <div class="puser" id="pUser"></div>
+    <div class="pstatus" id="pStatus">онлайн</div>
+  </div>
+</div>
+
+<div class="viewer" id="viewer" hidden>
+  <button class="close" id="vclose">✕</button>
+  <img id="vImg" hidden>
+  <video id="vVid" controls hidden></video>
+</div>
+
 <script>
   const COLORS = ["#e17076","#7bc862","#e5ca77","#65aadd","#a695e7","#ee7aae","#6ec9cb","#faa774"];
   const $ = id => document.getElementById(id);
@@ -166,6 +200,7 @@ button{cursor:pointer}
   function colorFor(u){ let i=0; for(const ch of u) i+=ch.charCodeAt(0); return COLORS[i % COLORS.length]; }
   function initial(name){ return (name||"?").trim().charAt(0).toUpperCase(); }
   function hm(t){ const d=new Date(t||Date.now()); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); }
+  function fmtSize(n){ return n > 1048576 ? (n/1048576).toFixed(1)+" МБ" : Math.max(1, Math.round(n/1024))+" КБ"; }
 
   function connect() {
     if (socket && socket.readyState === 1) return;
@@ -285,10 +320,43 @@ button{cursor:pointer}
     const mine = msg.from === state.username;
     const div = document.createElement("div");
     div.className = "m " + (mine ? "o" : "i");
-    div.innerHTML = esc(msg.text) + `<small>${hm(msg.time)}</small>`;
+    
+    let body = "";
+    if (msg.file) {
+      const f = msg.file;
+      if (f.type.startsWith('image/')) {
+        body += `<img src="${f.url}" data-full="${f.url}" onclick="showImage(this)">`;
+      } else if (f.type.startsWith('video/')) {
+        body += `<video src="${f.url}" controls></video>`;
+      } else if (f.type.startsWith('audio/')) {
+        body += `<audio src="${f.url}" controls></audio>`;
+      } else {
+        body += `<a class="file" href="${f.url}" download="${esc(f.name)}" target="_blank">
+          <div class="fi">📄</div>
+          <div><div style="font-weight:500">${esc(f.name)}</div><div style="font-size:12px;color:var(--sub)">${fmtSize(f.size)}</div></div>
+        </a>`;
+      }
+    }
+    if (msg.text) body += esc(msg.text);
+    body += `<small>${hm(msg.time)}</small>`;
+    
+    div.innerHTML = body;
     container.appendChild(div);
     container.scrollTop = container.scrollHeight;
   }
+
+  window.showImage = function(img) {
+    $("vImg").src = img.dataset.full;
+    $("vImg").hidden = false;
+    $("vVid").hidden = true;
+    $("viewer").hidden = false;
+  };
+  window.showVideo = function(vid) {
+    $("vVid").src = vid.src;
+    $("vVid").hidden = false;
+    $("vImg").hidden = true;
+    $("viewer").hidden = false;
+  };
 
   $("go").onclick = () => {
     const v = $("inp").value.trim();
@@ -305,12 +373,43 @@ button{cursor:pointer}
     this.style.height = Math.min(this.scrollHeight, 140) + "px";
   });
 
+  $("attachBtn").onclick = () => $("fileInput").click();
+  $("fileInput").onchange = async function() {
+    const f = this.files[0];
+    if (!f || !state.activeChat) return;
+    this.value = "";
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const res = await fetch('/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      socket.send(JSON.stringify({ type: 'message', to: state.activeChat, text: '', file: data }));
+    } catch(e) {
+      alert('Ошибка загрузки файла');
+    }
+  };
+
   $("back").onclick = () => {
     $("app").classList.remove("open");
     state.activeChat = null;
     renderList();
     $("msgs").innerHTML = '<div style="margin:auto;color:var(--sub)">Выберите, кому написать</div>';
   };
+
+  $("headInfo").onclick = () => {
+    if (!state.activeChat) return;
+    $("pAv").textContent = initial(state.activeChat);
+    $("pAv").style.background = colorFor(state.activeChat);
+    $("pName").textContent = "@" + state.activeChat;
+    $("pUser").textContent = "пользователь";
+    $("pStatus").textContent = state.onlineUsers.includes(state.activeChat) ? "онлайн" : "не в сети";
+    $("profileModal").hidden = false;
+  };
+  $("pclose").onclick = () => $("profileModal").hidden = true;
+  $("profileModal").onclick = e => { if (e.target === $("profileModal")) $("profileModal").hidden = true; };
+
+  $("vclose").onclick = () => { $("viewer").hidden = true; $("vImg").src=""; $("vVid").src=""; };
+  $("viewer").onclick = e => { if (e.target === $("viewer")) $("vclose").click(); };
 
   $("gear").onclick = () => $("set").hidden = false;
   $("sclose").onclick = () => $("set").hidden = true;
