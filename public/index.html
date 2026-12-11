@@ -45,9 +45,6 @@ button{cursor:pointer}
 .top input:focus{box-shadow:0 0 0 2px var(--acc) inset}
 .ib{border:0;background:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--sub);transition:background .15s,color .15s;font-size:20px}
 .ib:hover{background:var(--hover);color:var(--text)}
-.tabs{display:flex;overflow-x:auto;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);scrollbar-width:none}
-.tab{border:0;background:none;padding:10px 12px;color:var(--sub);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;font-weight:500}
-.tab.on{color:var(--acc);border-color:var(--acc)}
 .list{flex:1;overflow-y:auto;padding:4px 0}
 .item{display:flex;gap:12px;padding:9px 10px;margin:0 8px;border-radius:12px;cursor:pointer;align-items:center;transition:background .15s}
 .item:hover{background:var(--hover)}
@@ -56,10 +53,8 @@ button{cursor:pointer}
 .av{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px;position:relative;overflow:hidden;text-transform:uppercase}
 .av::before{content:"";position:absolute;inset:0;background:linear-gradient(#ffffff40,#00000030);pointer-events:none}
 .mid{flex:1;min-width:0}
-.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .nm{font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tm,.sub{color:var(--sub);font-size:13px}
-.sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chat);position:relative}
 .main::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(600px 400px at 20% 10%,#7c3aed22,transparent 60%),radial-gradient(500px 400px at 80% 90%,#22d3ee22,transparent 60%)}
 .main>*{position:relative;z-index:1}
@@ -81,11 +76,12 @@ button{cursor:pointer}
 .rb:hover{background:var(--acc2)}
 .rb:active{transform:scale(.94)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.38);display:flex;justify-content:center;align-items:center;z-index:20;padding:20px}
-.pn{background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);width:min(420px,100%);max-height:100%;overflow-y:auto;border-radius:22px;padding:18px;border:1px solid var(--glass-b);box-shadow:var(--shadow);animation:pp .2s}
+.pn{background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);width:min(420px,100%);max-height:100%;overflow-y:auto;border-radius:22px;padding:18px;border:1px solid var(--glass-b);box-shadow:var(--shadow)}
 .pn h3{margin:0;font-size:20px;font-weight:500}
 .fld{position:relative;margin:18px 0 14px}
 .fld input{width:100%;border:1px solid var(--line);border-radius:14px;padding:15px 14px;background:none;outline:0;font-size:16px;color:inherit;transition:border-color .15s}
 .fld input:focus{border-color:var(--acc)}
+.fld label{position:absolute;left:12px;top:-8px;padding:0 4px;background:var(--glass);color:var(--sub);font-size:12px;pointer-events:none;margin:0;border-radius:4px}
 .hint{color:var(--sub);font-size:13px;margin:-8px 4px 8px}
 .hint.er{color:#e53935}
 .btn{width:100%;border:0;border-radius:14px;padding:14px;background:var(--acc);color:#fff;font-weight:500;font-size:16px;margin-top:6px;cursor:pointer}
@@ -101,22 +97,20 @@ button{cursor:pointer}
 </head>
 <body>
 
-<!-- Экран входа -->
 <div class="auth" id="auth">
   <div class="pn">
     <h1>Квантограм</h1>
-    <div class="sub2" id="authSub">Вход по юзернейму и паролю</div>
+    <div class="sub2">Вход по юзернейму и паролю</div>
 
-    <div class="fld"><input type="text" id="aUser" placeholder=" " autocomplete="off"><label style="position:absolute;left:12px;top:-8px;background:var(--glass);padding:0 4px;font-size:12px;color:var(--sub)">Юзернейм (@username)</label></div>
-    <div class="fld"><input type="password" id="aPass" placeholder=" " autocomplete="off"><label style="position:absolute;left:12px;top:-8px;background:var(--glass);padding:0 4px;font-size:12px;color:var(--sub)">Пароль</label></div>
+    <div class="fld"><input type="text" id="aUser" placeholder=" " autocomplete="off"><label>Юзернейм (@username)</label></div>
+    <div class="fld"><input type="password" id="aPass" placeholder=" " autocomplete="off"><label>Пароль</label></div>
     <div class="hint er" id="aErr"></div>
 
-    <button class="btn" id="aBtn">Войти</button>
-    <div class="switch" id="aSwitch">Нет аккаунта? <a id="aToReg">Зарегистрироваться</a></div>
+    <button class="btn" id="aBtn">Войти / Создать аккаунт</button>
+    <div class="switch" id="aSwitch" style="display:none"></div>
   </div>
 </div>
 
-<!-- Приложение -->
 <div class="app" id="app" hidden>
   <aside class="side">
     <div class="top">
@@ -139,7 +133,6 @@ button{cursor:pointer}
   </section>
 </div>
 
-<!-- Настройки -->
 <div class="ov" id="set" hidden>
   <div class="pn">
     <div style="display:flex;justify-content:space-between;align-items:center"><h3>Настройки</h3><button class="ib" id="sclose">✕</button></div>
@@ -157,20 +150,17 @@ button{cursor:pointer}
   const $ = id => document.getElementById(id);
   let socket;
   let state = { username: null, activeChat: null, onlineUsers: [] };
-  let authMode = "login";
 
   function esc(s){ return String(s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
   function colorFor(u){ let i=0; for(const ch of u) i+=ch.charCodeAt(0); return COLORS[i % COLORS.length]; }
   function initial(name){ return (name||"?").trim().charAt(0).toUpperCase(); }
   function hm(t){ const d=new Date(t||Date.now()); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); }
 
-  // --- Подключение ---
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
     socket = new WebSocket(proto + location.host);
     
     socket.onopen = () => {
-      // Если были сохранены данные входа, пробуем автоматически войти
       const saved = localStorage.getItem("kv_auth");
       if (saved) {
         try {
@@ -191,13 +181,12 @@ button{cursor:pointer}
         $("meUser").textContent = "в сети";
         $("meAv").textContent = initial(state.username);
         $("meAv").style.background = colorFor(state.username);
-        renderList();
-        // Запрашиваем список онлайн
         socket.send(JSON.stringify({ type: 'get_online' }));
       }
 
       if (msg.type === 'error') {
         $("aErr").textContent = msg.message;
+        localStorage.removeItem("kv_auth");
       }
 
       if (msg.type === 'online_list') {
@@ -206,11 +195,9 @@ button{cursor:pointer}
       }
 
       if (msg.type === 'message') {
-        // Добавляем в чат, если это активный диалог
         if (state.activeChat && (msg.from === state.activeChat || msg.to === state.activeChat)) {
           addMessageToChat(msg);
         }
-        // Обновляем список (чтобы последнее сообщение показалось)
         renderList();
       }
 
@@ -226,22 +213,9 @@ button{cursor:pointer}
     };
 
     socket.onclose = () => {
-      // Переподключение через 3 секунды
       setTimeout(connect, 3000);
     };
   }
-
-  // --- Авторизация ---
-  function switchAuth(mode) {
-    authMode = mode;
-    $("aBtn").textContent = mode === "register" ? "Зарегистрироваться" : "Войти";
-    $("aSwitch").innerHTML = mode === "register" ? 'Уже есть аккаунт? <a id="aToLogin">Войти</a>' : 'Нет аккаунта? <a id="aToReg">Зарегистрироваться</a>';
-    $("aErr").textContent = "";
-    const toLogin = $("aToLogin"), toReg = $("aToReg");
-    if(toLogin) toLogin.onclick = () => switchAuth("login");
-    if(toReg) toReg.onclick = () => switchAuth("register");
-  }
-  switchAuth("login");
 
   $("aBtn").onclick = () => {
     const u = $("aUser").value.trim().replace(/^@/, '').toLowerCase();
@@ -249,17 +223,13 @@ button{cursor:pointer}
     if (!u || !p) { $("aErr").textContent = "Заполните все поля"; return; }
     if (u.length < 3) { $("aErr").textContent = "Юзернейм минимум 3 символа"; return; }
 
-    // Сохраняем в localStorage для авто-входа при перезагрузке
     localStorage.setItem("kv_auth", JSON.stringify({ username: u, password: p }));
     
     if (socket && socket.readyState === 1) {
       socket.send(JSON.stringify({ type: 'auth', username: u, password: p }));
-    } else {
-      $("aErr").textContent = "Нет соединения с сервером. Подождите...";
     }
   };
 
-  // --- Список чатов ---
   function renderList() {
     const list = $("list");
     const q = $("q").value.toLowerCase().trim();
@@ -279,7 +249,6 @@ button{cursor:pointer}
     });
   }
 
-  // --- Открытие чата ---
   function openChat(username) {
     state.activeChat = username;
     $("app").classList.add("open");
@@ -289,15 +258,11 @@ button{cursor:pointer}
     $("hav").textContent = initial(username);
     $("hnm").textContent = "@" + username;
     $("hst").textContent = "онлайн";
-    
-    // Запрашиваем историю
     socket.send(JSON.stringify({ type: 'history', with: username }));
-    
     renderList();
     $("inp").focus();
   }
 
-  // --- Сообщения ---
   function addMessageToChat(msg) {
     const container = $("msgs");
     if (container.querySelector("div[style*='margin:auto']")) container.innerHTML = "";
@@ -332,7 +297,6 @@ button{cursor:pointer}
     $("msgs").innerHTML = '<div style="margin:auto;color:var(--sub)">Выберите, кому написать</div>';
   };
 
-  // --- Настройки ---
   $("gear").onclick = () => $("set").hidden = false;
   $("sclose").onclick = () => $("set").hidden = true;
   $("set").onclick = e => { if (e.target === $("set")) $("set").hidden = true; };
@@ -345,13 +309,13 @@ button{cursor:pointer}
     $("auth").hidden = false;
     state.username = null;
     state.activeChat = null;
-    switchAuth("login");
+    $("aUser").value = "";
+    $("aPass").value = "";
+    $("aErr").textContent = "";
   };
 
-  // --- Поиск ---
   $("q").addEventListener("input", renderList);
 
-  // --- Старт ---
   connect();
 </script>
 </body>
