@@ -17,7 +17,6 @@ if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
-// Multer
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
@@ -37,7 +36,6 @@ app.post('/upload', upload.single('file'), (req, res) => {
   });
 });
 
-// База
 let usersDb = {};
 let historyDb = {};
 let profilesDb = {};
@@ -60,7 +58,6 @@ function saveData() {
 }
 
 const activeSockets = new Map();
-
 function getChatId(a, b) { return [a, b].sort().join('_'); }
 
 function broadcastOnline() {
@@ -86,7 +83,12 @@ wss.on('connection', (ws) => {
           if (usersDb[u] !== p) return ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' }));
         } else {
           usersDb[u] = p;
-          profilesDb[u] = { name: u, bio: '', avatar: '', status: 'online' };
+          profilesDb[u] = {
+            name: u, bio: '', avatar: '', 
+            badge: '', bg: '', status: 'online',
+            premium: false, owner: u === 'yahimki' || u === 'oreo',
+            music: ''
+          };
           saveData();
         }
         if (activeSockets.has(u)) {
@@ -104,10 +106,8 @@ wss.on('connection', (ws) => {
         const to = msg.to.toLowerCase();
         const chatId = getChatId(username, to);
         const msgData = {
-          from: username,
-          to, text: msg.text || '',
-          file: msg.file || null,
-          time: Date.now()
+          from: username, to, text: msg.text || '',
+          file: msg.file || null, time: Date.now()
         };
         if (!historyDb[chatId]) historyDb[chatId] = [];
         historyDb[chatId].push(msgData);
@@ -137,21 +137,6 @@ wss.on('connection', (ws) => {
         profilesDb[username] = { ...profilesDb[username], ...msg.profile };
         saveData();
         ws.send(JSON.stringify({ type: 'profile_saved', profile: profilesDb[username] }));
-        return;
-      }
-
-      if (msg.type === 'delete_msg' && username) {
-        const to = msg.to.toLowerCase();
-        const chatId = getChatId(username, to);
-        if (historyDb[chatId]) {
-          historyDb[chatId] = historyDb[chatId].filter(m => m.time !== msg.time);
-          saveData();
-          const targetWs = activeSockets.get(to);
-          if (targetWs && targetWs.readyState === 1) {
-            targetWs.send(JSON.stringify({ type: 'delete_msg', time: msg.time }));
-          }
-          ws.send(JSON.stringify({ type: 'delete_msg', time: msg.time }));
-        }
         return;
       }
 
