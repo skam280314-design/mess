@@ -84,10 +84,10 @@ wss.on('connection', (ws) => {
         } else {
           usersDb[u] = p;
           profilesDb[u] = {
-            name: u, bio: '', avatar: '', 
-            badge: '', bg: '', status: 'online',
-            premium: false, owner: u === 'yahimki' || u === 'oreo',
-            music: ''
+            name: u, bio: '', avatar: '', badge: '', bg: '', status: 'online',
+            premium: u === 'yahimki' || u === 'oreo',
+            owner: u === 'yahimki' || u === 'oreo',
+            music: u === 'yahimki' ? 'DEATH - DRXLXF' : ''
           };
           saveData();
         }
@@ -105,17 +105,12 @@ wss.on('connection', (ws) => {
       if (msg.type === 'message' && username) {
         const to = msg.to.toLowerCase();
         const chatId = getChatId(username, to);
-        const msgData = {
-          from: username, to, text: msg.text || '',
-          file: msg.file || null, time: Date.now()
-        };
+        const msgData = { from: username, to, text: msg.text || '', file: msg.file || null, time: Date.now() };
         if (!historyDb[chatId]) historyDb[chatId] = [];
         historyDb[chatId].push(msgData);
         saveData();
         const targetWs = activeSockets.get(to);
-        if (targetWs && targetWs.readyState === 1) {
-          targetWs.send(JSON.stringify({ type: 'message', ...msgData }));
-        }
+        if (targetWs && targetWs.readyState === 1) targetWs.send(JSON.stringify({ type: 'message', ...msgData }));
         ws.send(JSON.stringify({ type: 'message', ...msgData, echo: true }));
         return;
       }
