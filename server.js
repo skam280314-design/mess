@@ -7,12 +7,11 @@ const app = express();
 const server = createServer(app);
 const wss = new WebSocketServer({ server });
 
-// Раздаём статику из папки public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Хранилище: username -> WebSocket (только для тех, кто онлайн)
+// В памяти: username -> { password, ws }
 const clients = new Map();
-// Хранилище истории: chatId -> [{from, text, time}]
+// В памяти: chatId -> [ messages ]
 const chatHistory = new Map();
 
 function getChatId(a, b) {
@@ -26,12 +25,23 @@ wss.on('connection', (ws) => {
         try {
             const msg = JSON.parse(data.toString());
 
-            // 1. Вход / Регистрация (просто запоминаем ник)
-            if (msg.type === 'register') {
-                username = msg.username.toLowerCase();
-                clients.set(username, ws);
-                ws.send(JSON.stringify({ type: 'registered', username }));
-                console.log(`[+] ${username} онлайн`);
+            // 1. Регистрация или вход
+            if (msg.type === 'auth') {
+                const u = msg.username.toLowerCase();
+                const p = msg.password;
+
+                if (clients.has(u) && clients.get(u).password !== p) {
+                    ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' }));
+                    return;
+                }
+
+                // Если аккаунта нет - создаём, если есть - входим
+                clients.set(u, { password: p, ws: ws });
+                username = u;
+                
+                ws.send(JSON.stringify({ type: 'auth_ok', username: u }));
+                console.log(`[+] ${u} подключился`);
+                broadcastOnlineList();
                 return;
             }
 
@@ -45,31 +55,30 @@ wss.on('connection', (ws) => {
                     time: Date.now()
                 };
 
-                // Сохраняем в историю
                 if (!chatHistory.has(chatId)) chatHistory.set(chatId, []);
                 chatHistory.get(chatId).push(messageData);
 
                 // Отправляем получателю, если он онлайн
                 const target = clients.get(msg.to.toLowerCase());
-                if (target && target.readyState === 1) {
-                    target.send(JSON.stringify({ type: 'message', ...messageData }));
+                if (target && target.ws.readyState === 1) {
+                    target.ws.send(JSON.stringify({ type: 'message', ...messageData }));
                 }
 
-                // Отправляем копию отправителю, чтобы он видел своё сообщение
+                // Отправляем копию отправителю
                 ws.send(JSON.stringify({ type: 'message', ...messageData, echo: true }));
             }
 
-            // 3. Запрос истории чата
+            // 3. Запрос истории
             if (msg.type === 'history' && username) {
                 const chatId = getChatId(username, msg.with.toLowerCase());
                 const history = chatHistory.get(chatId) || [];
                 ws.send(JSON.stringify({ type: 'history', messages: history }));
             }
 
-            // 4. Список онлайн-пользователей (для поиска)
-            if (msg.type === 'list') {
-                const online = Array.from(clients.keys());
-                ws.send(JSON.stringify({ type: 'list', users: online }));
+            // 4. Список онлайн
+            if (msg.type === 'get_online' && username) {
+                const online = Array.from(clients.keys()).filter(u => u !== username);
+                ws.send(JSON.stringify({ type: 'online_list', users: online }));
             }
 
         } catch (e) {
@@ -81,11 +90,20 @@ wss.on('connection', (ws) => {
         if (username) {
             clients.delete(username);
             console.log(`[-] ${username} оффлайн`);
+            broadcastOnlineList();
         }
     });
+
+    function broadcastOnlineList() {
+        const online = Array.from(clients.keys());
+        wss.clients.forEach(client => {
+            if (client.readyState === 1) {
+                client.send(JSON.stringify({ type: 'online_list', users: online }));
+            }
+        });
+    }
 });
 
-// ВАЖНО: Render сам задаёт переменную PORT
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
     console.log(`Сервер запущен на порту ${PORT}`);
