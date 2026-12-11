@@ -17,15 +17,15 @@ if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
-// --- Multer для загрузки файлов ---
+// Multer
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname);
-    cb(null, crypto.randomBytes(16).toString('hex') + ext);
+    cb(null, crypto.randomBytes(12).toString('hex') + ext);
   }
 });
-const upload = multer({ storage, limits: { fileSize: 25 * 1024 * 1024 } });
+const upload = multer({ storage, limits: { fileSize: 50 * 1024 * 1024 } });
 
 app.post('/upload', upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file' });
@@ -37,21 +37,30 @@ app.post('/upload', upload.single('file'), (req, res) => {
   });
 });
 
-// --- База ---
+// База
 let usersDb = {};
 let historyDb = {};
+let profilesDb = {};
+
 if (fs.existsSync(DATA_FILE)) {
   try {
     const p = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     usersDb = p.users || {};
     historyDb = p.history || {};
+    profilesDb = p.profiles || {};
   } catch(e) {}
 }
+
 function saveData() {
-  fs.writeFileSync(DATA_FILE, JSON.stringify({ users: usersDb, history: historyDb }, null, 2));
+  fs.writeFileSync(DATA_FILE, JSON.stringify({
+    users: usersDb,
+    history: historyDb,
+    profiles: profilesDb
+  }, null, 2));
 }
 
 const activeSockets = new Map();
+
 function getChatId(a, b) { return [a, b].sort().join('_'); }
 
 function broadcastOnline() {
@@ -77,6 +86,7 @@ wss.on('connection', (ws) => {
           if (usersDb[u] !== p) return ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' }));
         } else {
           usersDb[u] = p;
+          profilesDb[u] = { name: u, bio: '', avatar: '', status: 'online' };
           saveData();
         }
         if (activeSockets.has(u)) {
@@ -85,7 +95,7 @@ wss.on('connection', (ws) => {
         }
         username = u;
         activeSockets.set(u, ws);
-        ws.send(JSON.stringify({ type: 'auth_ok', username: u }));
+        ws.send(JSON.stringify({ type: 'auth_ok', username: u, profile: profilesDb[u] || {} }));
         broadcastOnline();
         return;
       }
@@ -95,15 +105,13 @@ wss.on('connection', (ws) => {
         const chatId = getChatId(username, to);
         const msgData = {
           from: username,
-          to,
-          text: msg.text || '',
+          to, text: msg.text || '',
           file: msg.file || null,
           time: Date.now()
         };
         if (!historyDb[chatId]) historyDb[chatId] = [];
         historyDb[chatId].push(msgData);
         saveData();
-
         const targetWs = activeSockets.get(to);
         if (targetWs && targetWs.readyState === 1) {
           targetWs.send(JSON.stringify({ type: 'message', ...msgData }));
@@ -116,6 +124,34 @@ wss.on('connection', (ws) => {
         const to = msg.with.toLowerCase();
         const chatId = getChatId(username, to);
         ws.send(JSON.stringify({ type: 'history', messages: historyDb[chatId] || [] }));
+        return;
+      }
+
+      if (msg.type === 'get_profile' && username) {
+        const target = msg.username.toLowerCase();
+        ws.send(JSON.stringify({ type: 'profile', username: target, profile: profilesDb[target] || { name: target } }));
+        return;
+      }
+
+      if (msg.type === 'save_profile' && username) {
+        profilesDb[username] = { ...profilesDb[username], ...msg.profile };
+        saveData();
+        ws.send(JSON.stringify({ type: 'profile_saved', profile: profilesDb[username] }));
+        return;
+      }
+
+      if (msg.type === 'delete_msg' && username) {
+        const to = msg.to.toLowerCase();
+        const chatId = getChatId(username, to);
+        if (historyDb[chatId]) {
+          historyDb[chatId] = historyDb[chatId].filter(m => m.time !== msg.time);
+          saveData();
+          const targetWs = activeSockets.get(to);
+          if (targetWs && targetWs.readyState === 1) {
+            targetWs.send(JSON.stringify({ type: 'delete_msg', time: msg.time }));
+          }
+          ws.send(JSON.stringify({ type: 'delete_msg', time: msg.time }));
+        }
         return;
       }
 
