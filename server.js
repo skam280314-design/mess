@@ -2,6 +2,7 @@ const express = require('express');
 const { createServer } = require('http');
 const { WebSocketServer } = require('ws');
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 const server = createServer(app);
@@ -9,10 +10,28 @@ const wss = new WebSocketServer({ server });
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// username -> { password, ws }
-const users = new Map();
-// chatId -> [ { from, to, text, time } ]
-const chats = new Map();
+// Файл для истории
+const DATA_FILE = path.join(__dirname, 'data.json');
+let users = new Map();
+let chats = new Map();
+
+// Загрузка истории при старте
+if (fs.existsSync(DATA_FILE)) {
+  try {
+    const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    users = new Map(Object.entries(data.users || {}));
+    chats = new Map(Object.entries(data.chats || {}));
+  } catch(e) { console.error('Ошибка загрузки:', e); }
+}
+
+// Сохранение истории
+function saveData() {
+  const data = {
+    users: Object.fromEntries(users),
+    chats: Object.fromEntries(chats)
+  };
+  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+}
 
 function getChatId(a, b) {
   return [a, b].sort().join('_');
@@ -28,79 +47,59 @@ function broadcastOnline() {
 
 wss.on('connection', (ws) => {
   let username = null;
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
 
   ws.on('message', (data) => {
     try {
       const msg = JSON.parse(data.toString());
 
-      // Регистрация / Вход
       if (msg.type === 'auth') {
         const u = msg.username.toLowerCase().trim();
         const p = msg.password;
-
-        if (!u || !p) {
-          ws.send(JSON.stringify({ type: 'error', message: 'Пустые поля' }));
-          return;
-        }
+        if (!u || !p) { ws.send(JSON.stringify({ type: 'error', message: 'Пустые поля' })); return; }
 
         if (users.has(u)) {
-          // Аккаунт существует — проверяем пароль
-          if (users.get(u).password !== p) {
-            ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' }));
-            return;
-          }
-          // Если этот юзер уже онлайн с другого устройства, закрываем старое соединение
+          if (users.get(u).password !== p) { ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' })); return; }
           const old = users.get(u).ws;
           if (old && old.readyState === 1) old.close();
+        } else {
+          users.set(u, { password: p, ws: null });
         }
-
         username = u;
-        users.set(u, { password: p, ws: ws });
+        users.get(u).ws = ws;
         ws.send(JSON.stringify({ type: 'auth_ok', username: u }));
         broadcastOnline();
         return;
       }
 
-      // Отправка сообщения
       if (msg.type === 'message' && username) {
         const to = msg.to.toLowerCase();
         const chatId = getChatId(username, to);
-        const msgData = {
-          from: username,
-          to: to,
-          text: msg.text,
-          time: Date.now()
-        };
-
+        const msgData = { from: username, to, text: msg.text, time: Date.now() };
         if (!chats.has(chatId)) chats.set(chatId, []);
         chats.get(chatId).push(msgData);
+        saveData();
 
-        // Отправляем получателю, если онлайн
         const target = users.get(to);
-        if (target && target.ws.readyState === 1) {
+        if (target && target.ws && target.ws.readyState === 1) {
           target.ws.send(JSON.stringify({ type: 'message', ...msgData }));
         }
-
-        // Отправляем копию отправителю
         ws.send(JSON.stringify({ type: 'message', ...msgData, echo: true }));
       }
 
-      // Запрос истории
       if (msg.type === 'history' && username) {
         const chatId = getChatId(username, msg.with.toLowerCase());
         const messages = chats.get(chatId) || [];
         ws.send(JSON.stringify({ type: 'history', messages }));
       }
 
-      // Запрос списка онлайн
       if (msg.type === 'get_online' && username) {
         const online = Array.from(users.keys()).filter(u => u !== username);
         ws.send(JSON.stringify({ type: 'online_list', users: online }));
       }
 
-    } catch (e) {
-      console.error('Ошибка:', e);
-    }
+    } catch (e) { console.error('Ошибка:', e); }
   });
 
   ws.on('close', () => {
@@ -110,6 +109,17 @@ wss.on('connection', (ws) => {
     }
   });
 });
+
+// Пинг для поддержания соединения
+const interval = setInterval(() => {
+  wss.clients.forEach(ws => {
+    if (ws.isAlive === false) return ws.terminate();
+    ws.isAlive = false;
+    ws.ping();
+  });
+}, 30000);
+
+wss.on('close', () => clearInterval(interval));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
