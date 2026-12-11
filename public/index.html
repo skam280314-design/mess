@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#fff;--side:rgba(255,255,255,.72);--chat:#d9e7d0;
+  --bg:#f4f4f5;--side:rgba(255,255,255,.72);--chat:#d9e7d0;
   --text:#0f0f0f;--sub:#707579;--line:rgba(0,0,0,.08);
   --acc:#3390ec;--acc2:#2b82d9;--out:#eeffde;--in:#fff;
   --hover:rgba(0,0,0,.045);--sel:#3390ec;
@@ -39,8 +39,45 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:var(--fs)/1.35 Roboto,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden;padding-top:var(--safe-t);padding-bottom:var(--safe-b)}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.app{display:flex;height:100%}
+
+/* ОБЩИЙ КАРКАС */
+.app{display:flex;height:100%;position:relative}
 .side{width:360px;max-width:100%;flex:none;display:flex;flex-direction:column;background:var(--side);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border-right:1px solid var(--line)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chat);position:relative}
+.main::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(600px 400px at 20% 10%,#7c3aed22,transparent 60%),radial-gradient(500px 400px at 80% 90%,#22d3ee22,transparent 60%)}
+.main>*{position:relative;z-index:1}
+
+/* НИЖНЯЯ ПАНЕЛЬ */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;height:64px;background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border-top:1px solid var(--glass-b);display:flex;justify-content:space-around;align-items:center;z-index:30;padding-bottom:var(--safe-b)}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--sub);cursor:pointer;padding:6px 12px;border-radius:12px;transition:background .15s}
+.nav-item:hover{background:var(--hover)}
+.nav-item.on{color:var(--acc)}
+.nav-item .icon{font-size:22px}
+
+/* ПРОФИЛЬ (главный экран) */
+.profile-screen{padding:0 16px 80px;overflow-y:auto;height:100%}
+.profile-header{text-align:center;padding:20px 0 16px;background:linear-gradient(180deg,var(--acc) 0%,transparent 100%);border-radius:0 0 24px 24px;margin:0 -16px;color:#fff}
+.profile-header .big-av{width:120px;height:120px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-size:48px;font-weight:700;border:3px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.profile-header .pname{font-size:26px;font-weight:700}
+.profile-header .puser{font-size:15px;opacity:.8}
+.profile-header .pstatus{margin-top:6px;font-size:14px;opacity:.9}
+.profile-header .badges{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.badge{background:rgba(255,255,255,.25);padding:2px 8px;border-radius:12px;font-size:12px;display:flex;align-items:center;gap:4px}
+.badge.owner{background:linear-gradient(90deg,#ffd700,#ff8c00);color:#000;font-weight:700}
+.badge.premium{background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;font-weight:700}
+
+/* КАРТОЧКИ */
+.card{background:var(--side);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border:1px solid var(--glass-b);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card h4{margin:0 0 10px;font-size:16px;font-weight:600}
+.card .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.card .row:last-child{border-bottom:0}
+.card .row .lbl{color:var(--sub)}
+.card .row .val{font-weight:500}
+
+/* ЭМОДЗИ-СТАТУС */
+.emoji-status{font-size:64px;text-align:center;margin:10px 0;cursor:pointer}
+
+/* ЧАТЫ */
 .top{display:flex;gap:8px;align-items:center;padding:10px 12px;position:sticky;top:0;z-index:3;background:linear-gradient(180deg,var(--glass),transparent)}
 .top input{flex:1;min-width:0;border:0;border-radius:22px;background:var(--hover);padding:11px 16px;outline:0}
 .top input:focus{box-shadow:0 0 0 2px var(--acc) inset}
@@ -49,17 +86,12 @@ button{cursor:pointer}
 .list{flex:1;overflow-y:auto;padding:4px 0}
 .item{display:flex;gap:12px;padding:9px 10px;margin:0 8px;border-radius:12px;cursor:pointer;align-items:center;transition:background .15s}
 .item:hover{background:var(--hover)}
-.item.on{background:var(--sel);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
-.item.on .sub,.item.on .tm{color:#ffffffcc}
-.av{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px;position:relative;overflow:hidden;text-transform:uppercase}
-.av::before{content:"";position:absolute;inset:0;background:linear-gradient(#ffffff40,#00000030);pointer-events:none}
+.item.on{background:var(--sel);color:#fff}
+.av{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px;text-transform:uppercase}
 .mid{flex:1;min-width:0}
 .nm{font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chat);position:relative}
-.main::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(600px 400px at 20% 10%,#7c3aed22,transparent 60%),radial-gradient(500px 400px at 80% 90%,#22d3ee22,transparent 60%)}
-.main>*{position:relative;z-index:1}
-.head{display:flex;align-items:center;gap:10px;height:60px;padding:0 12px;background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border-bottom:1px solid var(--glass-b);box-shadow:0 1px 12px rgba(0,0,0,.06)}
+.head{display:flex;align-items:center;gap:10px;height:60px;padding:0 12px;background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border-bottom:1px solid var(--glass-b)}
 .head .av{width:42px;height:42px;font-size:17px}
 .head .nm{font-size:16px}
 .back{display:none}
@@ -73,37 +105,28 @@ button{cursor:pointer}
 .m img{max-width:100%;border-radius:8px;display:block;margin-bottom:4px;cursor:pointer}
 .m video{max-width:100%;border-radius:8px;display:block;margin-bottom:4px}
 .m audio{width:100%;margin-bottom:4px}
-.m .file{display:flex;gap:10px;align-items:center;padding:6px;background:rgba(0,0,0,.03);border-radius:8px;margin-bottom:4px;text-decoration:none;color:inherit}
-.m .file .fi{width:36px;height:36px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#fff;font-size:16px;flex:none}
 .bar{display:flex;gap:8px;padding:8px 12px;align-items:flex-end;background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);backdrop-filter:blur(var(--blur)) saturate(180%);border-top:1px solid var(--glass-b)}
 .inb{flex:1;min-width:0;display:flex;align-items:center;gap:2px;background:var(--in);border-radius:24px;padding:0 4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .inb textarea{flex:1;min-width:0;background:none;border:0;padding:13px 6px;outline:0;resize:none;max-height:140px;font:inherit;color:inherit;line-height:1.35}
 .rb{width:48px;height:48px;border-radius:50%;flex:none;background:var(--acc);color:#fff;display:grid;place-items:center;transition:transform .1s,background .15s;border:0}
 .rb:hover{background:var(--acc2)}
 .rb:active{transform:scale(.94)}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.38);display:flex;justify-content:center;align-items:center;z-index:20;padding:20px}
+
+/* МОДАЛКИ */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.38);display:flex;justify-content:center;align-items:center;z-index:40;padding:20px}
 .pn{background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);width:min(420px,100%);max-height:100%;overflow-y:auto;border-radius:22px;padding:18px;border:1px solid var(--glass-b);box-shadow:var(--shadow)}
 .pn h3{margin:0;font-size:20px;font-weight:500}
 .fld{position:relative;margin:18px 0 14px}
 .fld input,.fld textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:15px 14px;background:none;outline:0;font-size:16px;color:inherit;transition:border-color .15s;resize:none}
 .fld input:focus,.fld textarea:focus{border-color:var(--acc)}
 .fld label{position:absolute;left:12px;top:-8px;padding:0 4px;background:var(--glass);color:var(--sub);font-size:12px;pointer-events:none;margin:0;border-radius:4px}
-.hint{color:var(--sub);font-size:13px;margin:-8px 4px 8px}
-.hint.er{color:#e53935}
 .btn{width:100%;border:0;border-radius:14px;padding:14px;background:var(--acc);color:#fff;font-weight:500;font-size:16px;margin-top:6px;cursor:pointer}
 .btn:hover{background:var(--acc2)}
+.hint.er{color:#e53935;font-size:13px}
 .auth{position:fixed;inset:0;background:var(--bg);z-index:60;display:grid;place-items:center;padding:20px}
 .auth .pn{width:min(400px,100%)}
 .auth h1{font-size:32px;margin:0 0 6px;background:linear-gradient(90deg,#3390ec,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center}
 .auth .sub2{color:var(--sub);text-align:center;margin-bottom:20px;font-size:14px}
-.mi{display:flex;align-items:center;gap:18px;width:100%;border:0;background:none;padding:12px 10px;border-radius:12px;text-align:left;font-size:16px;transition:background .15s}
-.mi:hover{background:var(--hover)}
-.sec{color:var(--acc);font-weight:500;font-size:15px;margin:18px 0 4px}
-.profile-modal{text-align:center}
-.profile-modal .av{width:120px;height:120px;font-size:44px;margin:0 auto 12px}
-.profile-modal .pname{font-size:22px;font-weight:500;margin-bottom:4px}
-.profile-modal .puser{color:var(--sub);font-size:15px}
-.profile-modal .pstatus{margin-top:8px;color:var(--acc);font-size:14px}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:100;display:flex;justify-content:center;align-items:center;padding:20px}
 .viewer img,.viewer video{max-width:95%;max-height:95%;border-radius:8px}
 .viewer .close{position:absolute;top:20px;right:20px;background:rgba(255,255,255,.2);border:0;color:#fff;width:48px;height:48px;border-radius:50%;font-size:24px;cursor:pointer}
@@ -112,6 +135,7 @@ button{cursor:pointer}
 </head>
 <body>
 
+<!-- ЭКРАН ВХОДА -->
 <div class="auth" id="auth">
   <div class="pn">
     <h1>Квантограм</h1>
@@ -123,6 +147,7 @@ button{cursor:pointer}
   </div>
 </div>
 
+<!-- ПРИЛОЖЕНИЕ -->
 <div class="app" id="app" hidden>
   <aside class="side">
     <div class="top">
@@ -134,7 +159,7 @@ button{cursor:pointer}
   <section class="main">
     <div class="head" id="head" hidden>
       <button class="ib back" id="back">←</button>
-      <div class="av" id="hav" style="cursor:pointer"></div>
+      <div class="av" id="hav"></div>
       <div style="flex:1;min-width:0;cursor:pointer" id="headInfo">
         <div class="nm" id="hnm"></div>
         <div class="sub" id="hst">онлайн</div>
@@ -150,6 +175,39 @@ button{cursor:pointer}
   </section>
 </div>
 
+<!-- НИЖНЯЯ НАВИГАЦИЯ -->
+<div class="bottom-nav" id="bottomNav" hidden>
+  <div class="nav-item" data-tab="calls"><span class="icon">📞</span><span>Звонки</span></div>
+  <div class="nav-item" data-tab="news"><span class="icon">📰</span><span>Новости</span></div>
+  <div class="nav-item on" data-tab="chats"><span class="icon">💬</span><span>Чаты</span></div>
+  <div class="nav-item" data-tab="settings"><span class="icon">⚙️</span><span>Настройки</span></div>
+</div>
+
+<!-- ПРОФИЛЬ (главный экран) -->
+<div class="profile-screen" id="profileScreen" hidden>
+  <div class="profile-header">
+    <div class="big-av" id="meBigAv">?</div>
+    <div class="pname" id="meBigName">@username</div>
+    <div class="puser" id="meBigUser">@username</div>
+    <div class="badges" id="meBadges"></div>
+    <div class="pstatus" id="meStatus">в сети</div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="lbl">Имя</span><span class="val" id="meCardName">—</span></div>
+    <div class="row"><span class="lbl">О себе</span><span class="val" id="meCardBio">—</span></div>
+    <div class="row"><span class="lbl">Премиум</span><span class="val" id="meCardPrem">—</span></div>
+  </div>
+  <div class="card">
+    <h4>Эмодзи-статус</h4>
+    <div class="emoji-status" id="meEmojiStatus">😀</div>
+  </div>
+  <div class="card">
+    <h4>Стикеры в профиль</h4>
+    <div id="meStickers" style="font-size:32px;line-height:1.6">🦊 🐱 🐶</div>
+  </div>
+</div>
+
+<!-- МОДАЛКА ПРОФИЛЯ -->
 <div class="ov" id="set" hidden>
   <div class="pn">
     <div style="display:flex;justify-content:space-between;align-items:center"><h3>Настройки</h3><button class="ib" id="sclose">✕</button></div>
@@ -161,28 +219,26 @@ button{cursor:pointer}
     <div class="sec">Профиль</div>
     <div class="fld"><input type="text" id="pNameInput" placeholder=" "><label>Имя</label></div>
     <div class="fld"><textarea id="pBioInput" rows="2" placeholder=" "></textarea><label>О себе</label></div>
+    <div class="fld"><input type="text" id="pMusicInput" placeholder=" "><label>Музыка (например, DEATH - DRXLXF)</label></div>
     <button class="btn" id="saveProfileBtn">Сохранить профиль</button>
     <div class="sec">Оформление</div>
     <label>Тема</label>
     <select id="sth" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:none;outline:0;margin-top:4px">
       <option value="">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option>
     </select>
-    <label style="margin-top:10px;display:block">Размер текста</label>
-    <select id="sfs" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:none;outline:0;margin-top:4px">
-      <option value="13">Мелкий</option><option value="15">Обычный</option><option value="17">Крупный</option>
-    </select>
     <button class="mi" id="logoutBtn" style="margin-top:18px">🚪 Выйти</button>
   </div>
 </div>
 
+<!-- МОДАЛКА ЧУЖОГО ПРОФИЛЯ -->
 <div class="ov" id="profileModal" hidden>
-  <div class="pn profile-modal">
+  <div class="pn" style="text-align:center">
     <div style="display:flex;justify-content:flex-end"><button class="ib" id="pclose">✕</button></div>
-    <div class="av" id="pAv"></div>
-    <div class="pname" id="pName"></div>
-    <div class="puser" id="pUser"></div>
-    <div class="pstatus" id="pStatus">онлайн</div>
-    <div id="pBio" style="margin-top:8px;color:var(--sub);font-size:14px"></div>
+    <div class="av" id="pAv" style="width:120px;height:120px;font-size:44px;margin:0 auto 12px"></div>
+    <div style="font-size:22px;font-weight:500" id="pName"></div>
+    <div class="sub" id="pUser"></div>
+    <div style="margin-top:8px;color:var(--acc);font-size:14px" id="pStatus">онлайн</div>
+    <div style="margin-top:8px;color:var(--sub);font-size:14px" id="pBio"></div>
   </div>
 </div>
 
