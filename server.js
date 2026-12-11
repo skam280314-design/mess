@@ -10,116 +10,127 @@ const wss = new WebSocketServer({ server });
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Файл для истории
 const DATA_FILE = path.join(__dirname, 'data.json');
-let users = new Map();
-let chats = new Map();
+let usersDb = {}; // { username: password }
+let historyDb = {}; // { "user1_user2": [ {from, text, time} ] }
 
-// Загрузка истории при старте
+// Загрузка при старте
 if (fs.existsSync(DATA_FILE)) {
   try {
-    const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    users = new Map(Object.entries(data.users || {}));
-    chats = new Map(Object.entries(data.chats || {}));
-  } catch(e) { console.error('Ошибка загрузки:', e); }
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    usersDb = parsed.users || {};
+    historyDb = parsed.history || {};
+  } catch(e) { console.error('Ошибка чтения базы:', e); }
 }
 
-// Сохранение истории
 function saveData() {
-  const data = {
-    users: Object.fromEntries(users),
-    chats: Object.fromEntries(chats)
-  };
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+  fs.writeFileSync(DATA_FILE, JSON.stringify({ users: usersDb, history: historyDb }, null, 2));
 }
+
+// Активные подключения: username -> WebSocket
+const activeSockets = new Map();
 
 function getChatId(a, b) {
   return [a, b].sort().join('_');
 }
 
 function broadcastOnline() {
-  const online = Array.from(users.keys());
-  const payload = JSON.stringify({ type: 'online_list', users: online });
-  wss.clients.forEach(client => {
-    if (client.readyState === 1) client.send(payload);
+  const online = Array.from(activeSockets.keys());
+  const payload = JSON.stringify({ type: 'online', users: online });
+  activeSockets.forEach((ws) => {
+    if (ws.readyState === 1) ws.send(payload);
   });
 }
 
 wss.on('connection', (ws) => {
   let username = null;
   ws.isAlive = true;
+
   ws.on('pong', () => { ws.isAlive = true; });
 
-  ws.on('message', (data) => {
+  ws.on('message', (raw) => {
     try {
-      const msg = JSON.parse(data.toString());
+      const msg = JSON.parse(raw.toString());
 
+      // --- АВТОРИЗАЦИЯ ---
       if (msg.type === 'auth') {
         const u = msg.username.toLowerCase().trim();
         const p = msg.password;
-        if (!u || !p) { ws.send(JSON.stringify({ type: 'error', message: 'Пустые поля' })); return; }
 
-        if (users.has(u)) {
-          if (users.get(u).password !== p) { ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' })); return; }
-          const old = users.get(u).ws;
-          if (old && old.readyState === 1) old.close();
+        if (!u || !p) return ws.send(JSON.stringify({ type: 'error', message: 'Заполните поля' }));
+
+        if (usersDb[u]) {
+          if (usersDb[u] !== p) return ws.send(JSON.stringify({ type: 'error', message: 'Неверный пароль' }));
         } else {
-          users.set(u, { password: p, ws: null });
+          usersDb[u] = p;
+          saveData();
         }
+
+        // Если этот юзер уже был онлайн (с другого устройства), отключаем старый сокет
+        if (activeSockets.has(u)) {
+          const oldWs = activeSockets.get(u);
+          if (oldWs !== ws) oldWs.close();
+        }
+
         username = u;
-        users.get(u).ws = ws;
+        activeSockets.set(u, ws);
+        
         ws.send(JSON.stringify({ type: 'auth_ok', username: u }));
-        broadcastOnline();
+        broadcastOnline(); // Сообщаем ВСЕМ, что мы зашли
         return;
       }
 
+      // --- СООБЩЕНИЕ ---
       if (msg.type === 'message' && username) {
         const to = msg.to.toLowerCase();
         const chatId = getChatId(username, to);
+        
         const msgData = { from: username, to, text: msg.text, time: Date.now() };
-        if (!chats.has(chatId)) chats.set(chatId, []);
-        chats.get(chatId).push(msgData);
+        if (!historyDb[chatId]) historyDb[chatId] = [];
+        historyDb[chatId].push(msgData);
         saveData();
 
-        const target = users.get(to);
-        if (target && target.ws && target.ws.readyState === 1) {
-          target.ws.send(JSON.stringify({ type: 'message', ...msgData }));
+        // Отправляем тому, кому пишем (если он онлайн)
+        const targetWs = activeSockets.get(to);
+        if (targetWs && targetWs.readyState === 1) {
+          targetWs.send(JSON.stringify({ type: 'message', ...msgData }));
         }
+
+        // Отправляем копию себе, чтобы сразу увидеть
         ws.send(JSON.stringify({ type: 'message', ...msgData, echo: true }));
+        return;
       }
 
-      if (msg.type === 'history' && username) {
-        const chatId = getChatId(username, msg.with.toLowerCase());
-        const messages = chats.get(chatId) || [];
-        ws.send(JSON.stringify({ type: 'history', messages }));
+      // --- ИСТОРИЯ ---
+      if (msg.type === 'get_history' && username) {
+        const to = msg.with.toLowerCase();
+        const chatId = getChatId(username, to);
+        ws.send(JSON.stringify({ type: 'history', messages: historyDb[chatId] || [] }));
+        return;
       }
 
-      if (msg.type === 'get_online' && username) {
-        const online = Array.from(users.keys()).filter(u => u !== username);
-        ws.send(JSON.stringify({ type: 'online_list', users: online }));
-      }
-
-    } catch (e) { console.error('Ошибка:', e); }
+    } catch (e) {
+      console.error('Ошибка парсинга:', e);
+    }
   });
 
   ws.on('close', () => {
-    if (username) {
-      users.delete(username);
-      broadcastOnline();
+    if (username && activeSockets.get(username) === ws) {
+      activeSockets.delete(username);
+      broadcastOnline(); // Сообщаем ВСЕМ, что мы вышли
     }
   });
 });
 
-// Пинг для поддержания соединения
-const interval = setInterval(() => {
+// Пинг для предотвращения разрыва
+setInterval(() => {
   wss.clients.forEach(ws => {
     if (ws.isAlive === false) return ws.terminate();
     ws.isAlive = false;
     ws.ping();
   });
 }, 30000);
-
-wss.on('close', () => clearInterval(interval));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
