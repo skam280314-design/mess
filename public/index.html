@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Квантограм</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+    :root { --bg: #fff; --text: #000; --acc: #3390ec; --sub: #707579; --hover: #f0f0f0; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --text: #fff; --acc: #8774e1; --sub: #aaa; --hover: #2c2c2e; } }
+    [hidden] { display: none !important; }
+    body { margin: 0; font-family: Roboto, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
+    
+    /* Авторизация */
+    #auth { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
+    .auth-box { background: var(--bg); padding: 30px; border-radius: 20px; box-shadow: 0 0 20px rgba(0,0,0,0.1); width: 300px; text-align: center; }
+    .auth-box h2 { color: var(--acc); margin-top: 0; }
+    .auth-box input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 10px; box-sizing: border-box; background: var(--bg); color: var(--text); }
+    .auth-box button { width: 100%; padding: 12px; background: var(--acc); color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+    .auth-box button:hover { opacity: 0.9; }
+    .error { color: red; font-size: 14px; margin-top: 10px; }
+
+    /* Основное приложение */
+    #app { display: flex; width: 100%; height: 100%; }
+    .sidebar { width: 300px; border-right: 1px solid #ddd; display: flex; flex-direction: column; background: var(--bg); }
+    .sidebar-header { padding: 15px; display: flex; gap: 10px; border-bottom: 1px solid #ddd; }
+    .sidebar-header input { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ddd; background: var(--hover); color: var(--text); outline: none; }
+    .sidebar-header button { background: var(--acc); color: white; border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; font-size: 20px; }
+    
+    #chat-list { flex: 1; overflow-y: auto; }
+    .chat-item { padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+    .chat-item:hover { background: var(--hover); }
+    .chat-item.active { background: var(--acc); color: white; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: #ccc; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; text-transform: uppercase; flex-shrink: 0; }
+    .chat-info { flex: 1; overflow: hidden; }
+    .chat-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-status { font-size: 12px; color: var(--sub); }
+    .chat-item.active .chat-status { color: rgba(255,255,255,0.7); }
+
+    /* Область чата */
+    .chat-area { flex: 1; display: flex; flex-direction: column; background: #e5ddd5; }
+    @media (prefers-color-scheme: dark) { .chat-area { background: #0f0f0f; } }
+    
+    .chat-header { padding: 15px; background: var(--bg); border-bottom: 1px solid #ddd; display: flex; align-items: center; gap: 10px; }
+    #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+    .message { max-width: 70%; padding: 10px; border-radius: 10px; background: var(--bg); word-wrap: break-word; position: relative; align-self: flex-start; }
+    .message.own { align-self: flex-end; background: #dcf8c6; }
+    @media (prefers-color-scheme: dark) { .message.own { background: #005c4b; } }
+    .message .time { font-size: 10px; color: var(--sub); float: right; margin-top: 5px; margin-left: 10px; }
+    
+    .input-area { padding: 15px; background: var(--bg); border-top: 1px solid #ddd; display: flex; gap: 10px; }
+    .input-area input { flex: 1; padding: 12px; border-radius: 20px; border: 1px solid #ddd; background: var(--hover); color: var(--text); outline: none; }
+    .input-area button { background: var(--acc); color: white; border: none; border-radius: 50%; width: 45px; height: 45px; cursor: pointer; font-size: 20px; }
+    
+    .empty-state { margin: auto; color: var(--sub); text-align: center; }
+    .online-list { padding: 10px; border-top: 1px solid #ddd; background: var(--bg); max-height: 150px; overflow-y: auto; }
+    .online-user { padding: 5px; cursor: pointer; display: flex; align-items: center; gap: 10px; border-radius: 5px; }
+    .online-user:hover { background: var(--hover); }
+</style>
+</head>
+<body>
+
+<div id="auth">
+    <div class="auth-box">
+        <h2>Квантограм</h2>
+        <p style="color: var(--sub); font-size: 14px;">Введите юзернейм, чтобы начать</p>
+        <input type="text" id="usernameInput" placeholder="Ваш ник (@username)" autocomplete="off">
+        <button id="loginBtn">Войти в чат</button>
+        <div id="authError" class="error"></div>
+    </div>
+</div>
+
+<div id="app" hidden>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <input type="text" id="searchInput" placeholder="Поиск онлайн...">
+            <button id="toggleOnlineBtn">👥</button>
+        </div>
+        <div id="onlinePanel" class="online-list" hidden></div>
+        <div id="chatList"></div>
+    </div>
+    
+    <div class="chat-area">
+        <div id="chatHeader" class="chat-header" hidden>
+            <div class="avatar" id="headerAvatar"></div>
+            <div>
+                <div class="chat-name" id="headerName"></div>
+                <div class="chat-status" id="headerStatus">онлайн</div>
+            </div>
+        </div>
+        <div id="messages"><div class="empty-state">Выберите, кому написать</div></div>
+        <div id="inputArea" class="input-area" hidden>
+            <input type="text" id="messageInput" placeholder="Написать сообщение...">
+            <button id="sendBtn">➤</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const socket = new WebSocket(wsProtocol + location.host);
+    
+    let myUsername = null;
+    let currentChat = null;
+    let onlineUsers = [];
+
+    // --- WebSocket Обработчики ---
+    socket.onopen = () => console.log('WebSocket подключён');
+    
+    socket.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        
+        if (msg.type === 'registered') {
+            myUsername = msg.username;
+            document.getElementById('auth').hidden = true;
+            document.getElementById('app').hidden = false;
+            // Запрашиваем список онлайн
+            socket.send(JSON.stringify({ type: 'list' }));
+        }
+        
+        if (msg.type === 'list') {
+            onlineUsers = msg.users.filter(u => u !== myUsername);
+            renderOnlineList();
+            renderChatList();
+        }
+        
+        if (msg.type === 'message') {
+            // Если сообщение от того, с кем открыт чат, или эхо от себя
+            if (currentChat && (msg.from === currentChat || msg.to === currentChat)) {
+                addMessage(msg);
+            }
+            // Если пришло новое сообщение от кого-то другого, обновляем список
+            if (!currentChat || msg.from !== currentChat) {
+                renderChatList();
+            }
+        }
+        
+        if (msg.type === 'history') {
+            const container = document.getElementById('messages');
+            container.innerHTML = '';
+            msg.messages.forEach(m => addMessage(m));
+        }
+    };
+
+    // --- Вход ---
+    document.getElementById('loginBtn').onclick = () => {
+        const val = document.getElementById('usernameInput').value.trim().replace(/^@/, '').toLowerCase();
+        if (!val || val.length < 3) {
+            document.getElementById('authError').textContent = 'Ник минимум 3 символа';
+            return;
+        }
+        socket.send(JSON.stringify({ type: 'register', username: val }));
+    };
+    document.getElementById('usernameInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') document.getElementById('loginBtn').click();
+    });
+
+    // --- Список чатов ---
+    function renderChatList() {
+        const container = document.getElementById('chatList');
+        container.innerHTML = '';
+        
+        // Показываем только тех, кто онлайн (или с кем есть история)
+        // Для простоты просто показываем всех онлайн
+        onlineUsers.forEach(user => {
+            const div = document.createElement('div');
+            div.className = 'chat-item' + (currentChat === user ? ' active' : '');
+            div.innerHTML = `
+                <div class="avatar" style="background: ${getColor(user)}">${user[0]}</div>
+                <div class="chat-info">
+                    <div class="chat-name">@${user}</div>
+                    <div class="chat-status">онлайн</div>
+                </div>
+            `;
+            div.onclick = () => openChat(user);
+            container.appendChild(div);
+        });
+
+        if (onlineUsers.length === 0) {
+            container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--sub);">Нет онлайн-пользователей</div>';
+        }
+    }
+
+    function renderOnlineList() {
+        const panel = document.getElementById('onlinePanel');
+        panel.innerHTML = onlineUsers.map(u => `
+            <div class="online-user" onclick="openChat('${u}')">
+                <div class="avatar" style="background: ${getColor(u)}; width: 30px; height: 30px; font-size: 12px;">${u[0]}</div>
+                <span>@${u}</span>
+            </div>
+        `).join('');
+    }
+
+    // --- Открытие чата ---
+    window.openChat = function(username) {
+        currentChat = username;
+        document.getElementById('chatHeader').hidden = false;
+        document.getElementById('inputArea').hidden = false;
+        document.getElementById('headerAvatar').textContent = username[0];
+        document.getElementById('headerAvatar').style.background = getColor(username);
+        document.getElementById('headerName').textContent = '@' + username;
+        
+        // Запрашиваем историю
+        socket.send(JSON.stringify({ type: 'history', with: username }));
+        
+        // Обновляем список
+        renderChatList();
+        document.getElementById('onlinePanel').hidden = true;
+    };
+
+    // --- Сообщения ---
+    function addMessage(msg) {
+        const container = document.getElementById('messages');
+        const div = document.createElement('div');
+        const isOwn = msg.from === myUsername;
+        div.className = 'message' + (isOwn ? ' own' : '');
+        div.innerHTML = `${escapeHtml(msg.text)}<span class="time">${formatTime(msg.time)}</span>`;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    document.getElementById('sendBtn').onclick = () => {
+        const input = document.getElementById('messageInput');
+        const text = input.value.trim();
+        if (!text || !currentChat) return;
+        
+        socket.send(JSON.stringify({ type: 'message', to: currentChat, text: text }));
+        input.value = '';
+    };
+    document.getElementById('messageInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') document.getElementById('sendBtn').click();
+    });
+
+    // --- Утилиты ---
+    document.getElementById('toggleOnlineBtn').onclick = () => {
+        document.getElementById('onlinePanel').hidden = !document.getElementById('onlinePanel').hidden;
+    };
+    document.getElementById('searchInput').oninput = (e) => {
+        const q = e.target.value.toLowerCase();
+        const filtered = onlineUsers.filter(u => u.includes(q));
+        const container = document.getElementById('chatList');
+        container.innerHTML = filtered.map(user => `
+            <div class="chat-item" onclick="openChat('${user}')">
+                <div class="avatar" style="background: ${getColor(user)}">${user[0]}</div>
+                <div class="chat-info"><div class="chat-name">@${user}</div><div class="chat-status">онлайн</div></div>
+            </div>
+        `).join('');
+    };
+
+    function getColor(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        const colors = ['#e17076','#7bc862','#e5ca77','#65aadd','#a695e7','#ee7aae','#6ec9cb','#faa774'];
+        return colors[Math.abs(hash) % colors.length];
+    }
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    function formatTime(ts) {
+        const d = new Date(ts);
+        return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+</script>
+</body>
+</html>
