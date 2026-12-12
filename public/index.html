@@ -1,651 +1,1321 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Квантограм</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{height:100%;margin:0}
 :root{
-  --acc1:#4f8cff;--acc2:#8b5cf6;--text:#111827;--sub:#6b7280;--hover:rgba(0,0,0,.05);
-  --glass:rgba(255,255,255,.42);--glass-border:rgba(255,255,255,.7);--glass-hi:rgba(255,255,255,.9);
-  --shadow:0 10px 40px rgba(31,38,135,.16);--bubble:rgba(255,255,255,.78);
-  --solid:#f3f5fb;--bg:#dfe6f7;--blob-op:.7;
+  --font:'Inter',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --acc:#4f8cff;--acc2:#8b5cf6;--pink:#ff4d8d;--ok:#34d399;--danger:#ff5470;
+  --r-sm:10px;--r-md:16px;--r-lg:24px;
+  --ease:cubic-bezier(.4,0,.2,1);
 }
-:root[data-theme="dark"]{
-  --text:#f3f4f6;--sub:#9ca3af;--hover:rgba(255,255,255,.07);
-  --glass:rgba(28,30,44,.45);--glass-border:rgba(255,255,255,.12);--glass-hi:rgba(255,255,255,.16);
-  --shadow:0 10px 40px rgba(0,0,0,.45);--bubble:rgba(255,255,255,.1);
-  --solid:#1b1d2a;--bg:#07080d;--blob-op:.45;
+[data-theme=dark]{
+  --bg:#0a0b12;
+  --bg-grad:radial-gradient(1200px 800px at 10% -10%,#1b1f3d 0%,transparent 60%),radial-gradient(900px 700px at 110% 110%,#2a1545 0%,transparent 55%),#0a0b12;
+  --glass:rgba(24,28,50,.42);--glass-2:rgba(36,42,74,.55);--glass-hover:rgba(60,68,110,.45);
+  --line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.18);
+  --text:#eef2ff;--muted:#8e97b8;--in:rgba(255,255,255,.08);--field:rgba(255,255,255,.06);
+  --shadow:0 20px 50px rgba(0,0,0,.45);--blob-op:.5;
 }
-body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
-  font:15px/1.35 Inter,Roboto,-apple-system,"Segoe UI",sans-serif}
-button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-
-/* ---------- фон с движущимися пятнами (чтобы стекло «переливалось») ---------- */
-.bg{position:fixed;inset:0;z-index:-1;overflow:hidden}
-.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:var(--blob-op);animation:float 20s ease-in-out infinite}
-.b1{width:560px;height:560px;background:#7c5cff;top:-160px;left:-120px}
-.b2{width:480px;height:480px;background:#22d3ee;bottom:-180px;right:-100px;animation-delay:-7s}
-.b3{width:400px;height:400px;background:#f472b6;top:35%;left:40%;animation-delay:-13s}
-@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(80px,-60px) scale(1.12)}66%{transform:translate(-60px,50px) scale(.92)}}
-
-/* ---------- liquid glass ---------- */
-.glass{
-  background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.03) 45%,rgba(255,255,255,.12)),var(--glass);
-  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
-  border:1px solid var(--glass-border);
-  box-shadow:var(--shadow),inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 rgba(255,255,255,.06);
+[data-theme=light]{
+  --bg:#e9eef8;
+  --bg-grad:radial-gradient(1000px 700px at 0% 0%,#dfe8ff 0%,transparent 60%),radial-gradient(900px 700px at 100% 100%,#f3e6ff 0%,transparent 55%),#e9eef8;
+  --glass:rgba(255,255,255,.55);--glass-2:rgba(255,255,255,.75);--glass-hover:rgba(255,255,255,.9);
+  --line:rgba(20,30,60,.08);--line-2:rgba(20,30,60,.16);
+  --text:#141a2e;--muted:#6b7593;--in:#ffffff;--field:rgba(255,255,255,.7);
+  --shadow:0 18px 44px rgba(40,60,120,.14);--blob-op:.45;
 }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg-grad);background-color:var(--bg);color:var(--text);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
 
-/* ---------- авторизация ---------- */
-.auth{position:fixed;inset:0;display:grid;place-items:center;padding:20px;z-index:60}
-.auth-card{width:min(380px,100%);border-radius:32px;padding:34px 26px;text-align:center}
-.logo{width:72px;height:72px;margin:0 auto 14px;border-radius:24px;display:grid;place-items:center;font-size:34px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--acc1),var(--acc2));box-shadow:0 10px 30px rgba(139,92,246,.45)}
-.auth h1{margin:0;font-size:30px;background:linear-gradient(90deg,var(--acc1),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.muted{color:var(--sub);margin:6px 0 4px}
-.auth .field{text-align:left}
-.btn-primary{width:100%;margin-top:18px;padding:14px;border:0;border-radius:18px;background:linear-gradient(135deg,var(--acc1),var(--acc2));color:#fff;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(79,140,255,.35);transition:transform .1s}
-.btn-primary:active{transform:scale(.98)}
-.err{color:#ef4444;font-size:14px;min-height:20px;margin-top:10px}
+.blobs{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:var(--blob-op);animation:drift 22s ease-in-out infinite alternate}
+.b1{width:520px;height:520px;background:#ff4d8d;top:-160px;left:-120px}
+.b2{width:560px;height:560px;background:#4f8cff;bottom:-200px;right:-140px;animation-duration:26s}
+.b3{width:420px;height:420px;background:#8b5cf6;top:35%;left:40%;animation-duration:18s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(90px,60px) scale(1.12)}}
 
-/* ---------- поля ---------- */
-.field{position:relative;display:block;margin-top:16px}
-.field input,.field textarea{width:100%;border:1px solid var(--glass-border);background:var(--hover);border-radius:16px;padding:14px;outline:0;font-size:16px;resize:none;transition:border-color .2s}
-.field input:focus,.field textarea:focus{border-color:var(--acc1)}
-.field>span{position:absolute;left:14px;top:14px;color:var(--sub);font-size:15px;pointer-events:none;transition:.15s}
-.field input:focus+span,.field input:not(:placeholder-shown)+span,
-.field textarea:focus+span,.field textarea:not(:placeholder-shown)+span{top:-9px;left:10px;font-size:12px;padding:0 5px;background:var(--solid);border-radius:6px;color:var(--acc1)}
+.glass{position:relative;background:var(--glass);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden}
+.glass::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,0) 40%,rgba(255,255,255,.04));pointer-events:none;border-radius:inherit}
 
-/* ---------- аватарки ---------- */
-.avatar{position:relative;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;overflow:hidden}
-.avatar.sm{width:38px;height:38px;font-size:16px}
-.avatar.md{width:52px;height:52px;font-size:20px}
-.avatar.xl{width:112px;height:112px;font-size:44px;border:3px solid rgba(255,255,255,.85);box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.avatar.online::after{content:"";position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid #fff}
-.avatar.editable{cursor:pointer}
-.edit-hint{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);font-size:28px;opacity:0;transition:opacity .2s}
-.editable:hover .edit-hint{opacity:1}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
 
-/* ---------- иконки-кнопки ---------- */
-.ib{width:40px;height:40px;border-radius:50%;border:0;background:none;display:grid;place-items:center;font-size:18px;flex:none;transition:background .15s,transform .1s}
-.ib:hover{background:var(--hover)}
-.ib:active{transform:scale(.9)}
-.ib.rec{background:#ef4444;color:#fff;animation:pulse 1s infinite}
-@keyframes pulse{50%{opacity:.6}}
-.back,.back-prof{display:none}
-.ib-av{background:none;border:0;padding:0;border-radius:50%;flex:none}
-.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--glass-border);background:var(--hover);padding:9px 16px;border-radius:999px;font-weight:500;transition:transform .1s}
-.pill:active{transform:scale(.97)}
-.pill.primary{background:linear-gradient(135deg,var(--acc1),var(--acc2));border-color:transparent;color:#fff}
-.pill.danger{color:#ef4444}
-.pill.sm{padding:6px 12px;font-size:13px}
-.pill.wide{width:100%;margin-top:12px}
-.row-c{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row-c.end{justify-content:flex-end;margin-top:14px}
+#auth{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:400px;border-radius:var(--r-lg);padding:34px 30px;display:flex;flex-direction:column;gap:18px;animation:pop .45s var(--ease)}
+.logo{display:flex;align-items:center;gap:12px;font-size:28px;font-weight:800;letter-spacing:-.5px}
+.logo-mark{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,var(--acc),var(--acc2) 55%,var(--pink));display:grid;place-items:center;box-shadow:0 10px 30px rgba(139,92,246,.45)}
+.logo-mark svg{width:24px;height:24px;color:#fff}
+.logo-txt{background:linear-gradient(135deg,var(--acc),var(--acc2),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:14px;line-height:1.45;margin-top:-6px}
+.auth-form{display:flex;flex-direction:column;gap:14px}
+.lbl{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.field{width:100%;padding:13px 16px;border-radius:var(--r-md);background:var(--field);border:1px solid var(--line);outline:none;transition:.25s var(--ease);font-size:15px}
+.field:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(79,140,255,.2);background:var(--glass-2)}
+textarea.field{resize:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:var(--r-md);font-weight:600;font-size:15px;transition:transform .2s var(--ease),filter .2s;user-select:none}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.55;pointer-events:none}
+.btn-main{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 10px 26px rgba(79,140,255,.35)}
+.btn-soft{background:var(--field);border:1px solid var(--line)}
+.btn-danger{background:rgba(255,84,112,.14);color:var(--danger)}
+.btn-block{width:100%}
+.note{font-size:13px;border-radius:var(--r-sm);padding:11px 13px;line-height:1.5}
+.note.err{background:rgba(255,84,112,.13);border:1px solid rgba(255,84,112,.35);color:var(--danger)}
+.srv{font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.srv.ok .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.srv.bad .dot{background:var(--danger)}
 
-/* ---------- структура приложения ---------- */
-.app{display:flex;height:100%;position:relative}
-.side{width:340px;flex:none;display:flex;flex-direction:column;margin:12px;border-radius:28px;overflow:hidden;min-height:0}
-.side-head{display:flex;gap:8px;align-items:center;padding:12px 12px 6px}
-.search{flex:1;min-width:0;border:0;border-radius:18px;background:var(--hover);padding:11px 16px;outline:0}
-.search:focus{box-shadow:0 0 0 2px var(--acc1) inset}
-.chat-list{flex:1;overflow-y:auto;padding:6px 0 12px}
-.stage{flex:1;min-width:0;margin:12px 12px 12px 0;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;position:relative}
-.stage>section{flex:1;min-height:0;display:flex;flex-direction:column}
-.empty{margin:auto;color:var(--sub);font-size:17px;text-align:center;padding:20px}
-.hint{margin:auto;color:var(--sub);text-align:center;padding:20px}
-.grow{flex:1;min-width:0}
+#app{position:fixed;inset:0;z-index:10;display:none;grid-template-columns:360px 1fr;gap:14px;padding:14px}
+#app.on{display:grid}
+.side{border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0}
+.side-top{padding:14px;display:flex;align-items:center;gap:8px}
+.me-btn{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:6px;border-radius:var(--r-md);text-align:left;transition:background .2s}
+.me-btn:hover{background:var(--glass-hover)}
+.me-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-tag{font-size:12.5px;color:var(--muted)}
+.ibtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--field);border:1px solid var(--line);transition:transform .2s var(--ease),background .2s;flex-shrink:0;font-size:16px}
+.ibtn:hover{transform:scale(1.07);background:var(--glass-hover)}
+.back{display:none}
+.search{padding:0 14px 12px}
+.search .field{padding:10px 16px;border-radius:999px}
+.chats{flex:1;overflow-y:auto;padding:4px 8px 10px;display:flex;flex-direction:column;gap:3px}
+.chat{display:flex;gap:12px;align-items:center;padding:10px;border-radius:var(--r-md);cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.chat:hover{background:var(--glass-hover);transform:translateX(2px)}
+.chat.active{background:linear-gradient(135deg,rgba(79,140,255,.28),rgba(139,92,246,.22));border:1px solid rgba(79,140,255,.3)}
+.chat-body{flex:1;min-width:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cname{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctime{font-size:11.5px;color:var(--muted);flex-shrink:0}
+.cprev{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex-shrink:0}
+.avw{position:relative;flex-shrink:0}
+.on-dot{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
+.av{width:46px;height:46px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;overflow:hidden;border:2px solid rgba(255,255,255,.15)}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.sm{width:40px;height:40px;font-size:15px}
+.av.lg{width:98px;height:98px;font-size:36px}
+.noresult{padding:30px 12px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.5}
 
-/* ---------- список чатов ---------- */
-.citem{display:flex;gap:12px;align-items:center;padding:9px 12px;margin:2px 8px;border-radius:20px;cursor:pointer;transition:background .15s}
-.citem:hover{background:var(--hover)}
-.citem.on{background:linear-gradient(135deg,var(--acc1),var(--acc2));color:#fff}
-.citem.on .pv,.citem.on .tm{color:rgba(255,255,255,.85)}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
-.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.pv{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.tm{font-size:12px;color:var(--sub);flex:none}
-
-/* ---------- чат ---------- */
-.chat{min-height:0}
-.chat-head{display:flex;align-items:center;gap:12px;height:66px;padding:0 14px;margin:10px 10px 0;border-radius:24px;flex:none}
-#chatInfo{cursor:pointer}
-.st{font-size:13px;color:var(--sub)}
-.st.typing{color:var(--acc1)}
-.msgs{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:6px;min-height:0}
-.bubble{position:relative;max-width:min(72%,520px);padding:8px 12px 6px;border-radius:20px;background:var(--bubble);box-shadow:0 2px 8px rgba(0,0,0,.08);word-wrap:break-word;animation:pop .22s ease}
-@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
-.bubble.in{align-self:flex-start;border-bottom-left-radius:6px}
-.bubble.out{align-self:flex-end;border-bottom-right-radius:6px;background:linear-gradient(135deg,var(--acc1),var(--acc2));color:#fff}
+.chatv{border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0;min-width:0}
+.chat-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.head-btn{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;padding:4px 6px;border-radius:12px;transition:background .2s}
+.head-btn:hover{background:var(--glass-hover)}
+.hname{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hstat{font-size:12.5px;color:var(--muted)}
+.hstat.on{color:var(--ok)}
+.msgs{flex:1;overflow-y:auto;padding:18px clamp(14px,4vw,40px);display:flex;flex-direction:column;gap:6px;position:relative}
+.empty{margin:auto;text-align:center;color:var(--muted);font-size:14.5px;padding:20px;line-height:1.55}
+.bubble{max-width:min(72%,560px);padding:9px 13px 7px;border-radius:18px;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere;animation:pop .25s var(--ease);box-shadow:0 6px 18px rgba(0,0,0,.12);cursor:default}
+.bubble.in{align-self:flex-start;background:var(--in);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bubble.out{align-self:flex-end;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-bottom-right-radius:6px}
+.bubble.del .txt{font-style:italic;opacity:.6}
 .txt{white-space:pre-wrap}
-.meta{display:block;text-align:right;font-size:11px;opacity:.65;margin-top:2px}
-.media{display:block;max-width:100%;max-height:340px;border-radius:14px;margin-bottom:4px;cursor:pointer}
-.voice{display:block;width:240px;max-width:100%;margin-bottom:2px}
-.file{display:block;color:inherit;text-decoration:none;margin-bottom:4px}
-.file small{display:block;opacity:.7;font-size:12px}
-.composer{display:flex;align-items:flex-end;gap:4px;margin:0 10px 10px;padding:6px;border-radius:26px;flex:none}
-#inp{flex:1;min-width:0;resize:none;border:0;background:transparent;padding:10px 6px;outline:0;max-height:140px;line-height:1.35}
-.send{width:44px;height:44px;border-radius:50%;border:0;color:#fff;font-size:18px;flex:none;background:linear-gradient(135deg,var(--acc1),var(--acc2));box-shadow:0 6px 16px rgba(139,92,246,.4)}
+.meta{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:11px;opacity:.7;margin-top:3px}
+.media img,.media video{display:block;max-width:100%;max-height:300px;border-radius:12px;margin-top:4px}
+.media img{cursor:zoom-in}
+.media audio{width:min(260px,70vw);margin-top:4px}
+.filelink{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.12);margin-top:4px;color:inherit;text-decoration:none;word-break:break-all}
+.editbar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;font-size:13px;color:var(--acc);border-top:1px solid var(--line);background:var(--field)}
+.inputbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line);position:relative}
+.send{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;display:grid;place-items:center;flex-shrink:0;box-shadow:0 6px 16px rgba(79,140,255,.35);transition:transform .2s var(--ease);font-size:16px}
+.send:hover{transform:scale(1.07)}
+.rec{position:absolute;inset:0;display:none;align-items:center;justify-content:space-between;padding:0 14px;background:var(--glass-2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:3}
+.rec.on{display:flex}
+.recdot{width:10px;height:10px;border-radius:50%;background:var(--danger);display:inline-block;margin-right:8px;animation:blink 1s infinite;vertical-align:middle}
+.rec span#recTime{font-weight:600;color:var(--danger)}
 
-/* ---------- профиль ---------- */
-.profile{overflow-y:auto;padding:12px;gap:12px}
-.prof-hero{text-align:center;padding:26px 16px 20px;border-radius:28px;position:relative;flex:none}
-.prof-hero .avatar.xl{margin:0 auto}
-.pname{margin-top:12px;font-size:22px;font-weight:700}
-.puser{color:var(--sub);font-size:14px;margin-top:2px}
-.gr{color:#22c55e}
-.pbio{margin-top:10px;white-space:pre-wrap}
-.pactions{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
-.badge{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc1);color:#fff;font-size:12px;vertical-align:middle}
-.card{border-radius:24px;padding:16px;flex:none}
-.card-h{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:10px}
-.track{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px;cursor:pointer;transition:background .15s}
-.track:hover{background:var(--hover)}
-.track.playing .tt{color:var(--acc1)}
-.playico{color:var(--sub);font-size:14px}
-.cover{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:20px;color:#fff;background:linear-gradient(135deg,var(--acc1),var(--acc2)) center/cover}
-.tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ta{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.seg{display:flex;background:var(--hover);padding:4px;border-radius:14px;gap:4px}
-.seg button{flex:1;border:0;background:none;padding:8px;border-radius:11px}
-.seg button.on{background:var(--glass-hi);color:var(--acc1);font-weight:600}
+.ctx{position:fixed;z-index:250;display:none;flex-direction:column;min-width:190px;padding:6px;border-radius:16px;animation:pop .15s}
+.ctx.on{display:flex}
+.ctx button{text-align:left;padding:10px 12px;border-radius:10px;font-size:14px}
+.ctx button:hover{background:var(--glass-hover)}
+.ctx .d{color:var(--danger)}
 
-/* ---------- мини-плеер ---------- */
-.mini{position:fixed;right:24px;bottom:24px;width:360px;display:flex;align-items:center;gap:6px;padding:10px 10px 14px;border-radius:24px;z-index:40}
-.mini .cover{width:44px;height:44px}
-.prog{position:absolute;left:16px;right:16px;bottom:5px;width:calc(100% - 32px);height:4px;accent-color:var(--acc1)}
+.overlay{position:fixed;inset:0;z-index:100;background:rgba(3,4,10,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:18px;animation:fade .2s}
+.overlay.on{display:flex}
+.modal{width:100%;max-width:500px;max-height:88vh;border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;animation:pop .3s var(--ease)}
+.mhead{display:flex;justify-content:space-between;align-items:center}
+.mtitle{font-size:19px;font-weight:800}
+.section-title{font-weight:700;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.seg{display:flex;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;padding:8px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);transition:.2s}
+.seg button.on{background:var(--glass-2);color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.15)}
 
-/* ---------- нижняя панель (мобильная) ---------- */
-.tabbar{display:none}
-.tab{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--sub);border-radius:18px;padding:6px 0}
-.tab span{font-size:20px}
-.tab.on{color:var(--acc1)}
+.track{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:14px;background:var(--field);border:1px solid var(--line);transition:.2s var(--ease);cursor:pointer}
+.track:hover{background:var(--glass-hover)}
+.track.playing{border-color:rgba(79,140,255,.55);background:rgba(79,140,255,.16)}
+.tcover{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,var(--pink),var(--acc2));display:grid;place-items:center;color:#fff;flex-shrink:0;font-size:18px;overflow:hidden}
+.tcover img{width:100%;height:100%;object-fit:cover}
+.tinfo{flex:1;min-width:0}
+.ttitle{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tartist{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tplay{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;display:grid;place-items:center;flex-shrink:0;font-size:12px}
+.tdel{width:30px;height:30px;border-radius:50%;color:var(--muted);display:grid;place-items:center;font-size:14px;flex-shrink:0}
+.tdel:hover{color:var(--danger)}
+.tlist{display:flex;flex-direction:column;gap:8px}
 
-/* ---------- модалки ---------- */
-.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.sheet{width:min(420px,100%);max-height:92vh;overflow-y:auto;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:4px}
-.sheet h3{margin:0 0 4px;font-size:20px}
-.edit-av{display:flex;flex-direction:column;align-items:center;gap:10px;margin:6px 0}
-.drop{display:flex;align-items:center;gap:8px;padding:14px;margin-top:12px;border:1px dashed var(--glass-border);border-radius:16px;cursor:pointer;background:var(--hover)}
-.viewer{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(0,0,0,.92);padding:16px}
-.viewer img{max-width:100%;max-height:100%;border-radius:12px}
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:10px 18px;border-radius:16px;z-index:99;transition:.25s;white-space:nowrap}
-.toast.show{opacity:1;transform:translate(-50%,0)}
+.mini{position:fixed;left:50%;bottom:18px;transform:translate(-50%,150%);z-index:90;width:min(540px,calc(100vw - 24px));border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:12px;transition:transform .45s var(--ease)}
+.mini.on{transform:translate(-50%,0)}
+.mini .mid{flex:1;min-width:0}
+.mini .tcover{width:46px;height:46px}
+.prog{height:5px;border-radius:5px;background:var(--line-2);margin-top:8px;cursor:pointer;position:relative;overflow:hidden}
+.prog i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--acc),var(--pink));border-radius:5px}
+.mctrl{display:flex;gap:4px;align-items:center}
+.mctrl .ibtn{width:36px;height:36px;font-size:14px}
+.mctrl .mbig{width:44px;height:44px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0}
+.rep-on{color:var(--acc)}
 
-/* ---------- адаптив: телефон ---------- */
+#viewer{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+#viewer.on{display:flex}
+#viewer img{max-width:95vw;max-height:92vh;border-radius:14px;object-fit:contain}
+
+.toast{position:fixed;top:18px;left:50%;transform:translate(-50%,-90px);z-index:400;padding:11px 20px;border-radius:999px;font-weight:600;font-size:14px;transition:transform .4s var(--ease);max-width:calc(100vw - 30px);text-align:center;background:var(--glass-2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);box-shadow:var(--shadow)}
+.toast.on{transform:translate(-50%,0)}
+.toast.err{color:var(--danger)}
+
 @media (max-width:760px){
-  .side{width:100%;margin:0;border-radius:0}
-  .side-head{padding-top:calc(12px + env(safe-area-inset-top))}
-  .chat-list{padding-bottom:100px}
-  .stage{position:fixed;inset:0;margin:0;border-radius:0;z-index:20;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-  .app.open .stage{transform:none}
-  .back,.back-prof{display:grid}
-  .back-prof{position:absolute;left:10px;top:10px}
-  .chat-head{margin-top:calc(env(safe-area-inset-top) + 8px)}
-  .composer{margin-bottom:calc(env(safe-area-inset-bottom) + 8px)}
-  .profile{padding-bottom:110px}
-  .tabbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));height:66px;border-radius:26px;padding:6px;z-index:30}
-  .app.open .tabbar{display:none}
-  .mini{left:12px;right:12px;width:auto;bottom:92px}
-  .app.open .mini{bottom:calc(12px + env(safe-area-inset-bottom))}
-  .app.in-chat .mini{display:none}
+  #app{grid-template-columns:1fr;padding:0;gap:0}
+  .side,.chatv{border-radius:0;border:0}
+  .chatv{display:none}
+  body.chat-open .side{display:none}
+  body.chat-open .chatv{display:flex}
+  .back{display:grid}
+  .bubble{max-width:86%}
+  .mini{bottom:10px}
 }
 </style>
 </head>
 <body>
-<div class="bg"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
-<!-- ВХОД -->
-<section class="auth" id="auth">
+<div class="blobs">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+</div>
+
+<section id="auth">
   <div class="auth-card glass">
-    <div class="logo">К</div>
-    <h1>Квантограм</h1>
-    <p class="muted">Войдите или создайте аккаунт</p>
-    <label class="field"><input id="aUser" placeholder=" " autocomplete="username"><span>Юзернейм</span></label>
-    <label class="field"><input id="aPass" type="password" placeholder=" " autocomplete="current-password"><span>Пароль</span></label>
-    <div class="err" id="aErr"></div>
-    <button class="btn-primary" id="aBtn">Продолжить</button>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-4.3-7.7L21 3v5h-5"/></svg>
+      </div>
+      <span class="logo-txt">Квантограм</span>
+    </div>
+    <p class="sub">Мессенджер с Liquid Glass, аватарками и музыкой в профиле. Если юзернейма ещё нет, аккаунт создастся автоматически.</p>
+
+    <div id="fileWarn" class="note err hidden">Файл открыт напрямую. Запустите <b>npm start</b> и откройте в браузере <b>http://localhost:3000</b>.</div>
+    <div id="authErr" class="note err hidden"></div>
+
+    <form id="authForm" class="auth-form">
+      <div>
+        <label class="lbl" for="uInp">Юзернейм</label>
+        <input id="uInp" class="field" autocomplete="username" placeholder="например: alex" required>
+      </div>
+      <div>
+        <label class="lbl" for="pInp">Пароль</label>
+        <input id="pInp" class="field" type="password" autocomplete="current-password" placeholder="минимум 4 символа" required>
+      </div>
+      <button id="loginBtn" class="btn btn-main btn-block" type="submit">Войти</button>
+    </form>
+
+    <div id="srv" class="srv"><span class="dot"></span><span id="srvTxt">Проверка сервера…</span></div>
   </div>
 </section>
 
-<!-- ПРИЛОЖЕНИЕ -->
-<div class="app" id="app" hidden>
+<main id="app">
   <aside class="side glass">
-    <div class="side-head">
-      <button class="ib-av" id="btnMe" title="Мой профиль"><div class="avatar sm" id="myAv"></div></button>
-      <input class="search" id="search" placeholder="Поиск" autocomplete="off">
+    <div class="side-top">
+      <button class="me-btn" id="meBtn" title="Мой профиль">
+        <div class="av" id="meAv"></div>
+        <div style="min-width:0">
+          <div class="me-name" id="meName">…</div>
+          <div class="me-tag" id="meTag">@…</div>
+        </div>
+      </button>
+      <button class="ibtn" id="musicBtn" title="Моя музыка">🎵</button>
+      <button class="ibtn" id="themeBtn" title="Сменить тему">🌓</button>
     </div>
-    <div class="chat-list" id="chatList"></div>
+    <div class="search"><input id="search" class="field" placeholder="Поиск" autocomplete="off"></div>
+    <div class="chats" id="chats"></div>
   </aside>
 
-  <main class="stage glass" id="stage">
-    <div class="empty" id="empty">💬<br>Выберите чат, чтобы начать общение</div>
+  <section class="chatv glass" id="chatv">
+    <header class="chat-head">
+      <button class="ibtn back" id="backBtn" title="Назад">←</button>
+      <button class="head-btn" id="headBtn">
+        <div class="av sm" id="hAv"></div>
+        <div style="min-width:0">
+          <div class="hname" id="hName">Выберите чат</div>
+          <div class="hstat" id="hStat"></div>
+        </div>
+      </button>
+      <button class="ibtn" id="hMusic" title="Музыка собеседника">🎵</button>
+    </header>
 
-    <section class="chat" id="chat" hidden>
-      <header class="chat-head glass">
-        <button class="ib back" id="btnBack">←</button>
-        <div class="avatar md" id="chatAv" style="cursor:pointer"></div>
-        <div class="grow" id="chatInfo"><div class="nm" id="chatName"></div><div class="st" id="chatStatus"></div></div>
-      </header>
-      <div class="msgs" id="msgs"></div>
-      <form class="composer glass" id="composer">
-        <button type="button" class="ib" id="btnAttach" title="Файл">📎</button>
-        <input type="file" id="fileIn" hidden>
-        <textarea id="inp" rows="1" placeholder="Сообщение"></textarea>
-        <button type="button" class="ib" id="btnRec" title="Голосовое">🎤</button>
-        <button class="send" type="submit">➤</button>
-      </form>
-    </section>
+    <div class="msgs" id="msgs">
+      <div class="empty">Выберите собеседника слева, чтобы начать переписку.</div>
+    </div>
 
-    <section class="profile" id="profile" hidden></section>
-  </main>
+    <div class="editbar hidden" id="editBar">
+      <span>✎ Редактирование сообщения</span>
+      <button class="ibtn" id="cancelEdit" style="width:30px;height:30px" title="Отмена">✕</button>
+    </div>
 
-  <nav class="tabbar glass" id="tabbar" hidden>
-    <button class="tab on" data-tab="chats"><span>💬</span>Чаты</button>
-    <button class="tab" data-tab="profile"><span>👤</span>Профиль</button>
-  </nav>
-</div>
+    <div class="inputbar hidden" id="inputBar">
+      <input type="file" id="fileInp" class="hidden">
+      <button class="ibtn" id="attachBtn" title="Прикрепить файл">📎</button>
+      <input id="msgInp" class="field" style="border-radius:999px;padding:11px 16px" placeholder="Сообщение" autocomplete="off">
+      <button class="ibtn" id="micBtn" title="Голосовое сообщение">🎤</button>
+      <button class="send" id="sendBtn" title="Отправить">➤</button>
 
-<!-- МИНИ-ПЛЕЕР -->
-<div class="mini glass" id="mini" hidden>
-  <div class="cover" id="mCover"></div>
-  <div class="grow"><div class="tt" id="mTitle"></div><div class="ta" id="mArtist"></div></div>
-  <button class="ib" id="mPrev">⏮</button>
-  <button class="ib" id="mPlay">▶</button>
-  <button class="ib" id="mNext">⏭</button>
-  <button class="ib" id="mClose">✕</button>
-  <input type="range" class="prog" id="mProg" min="0" max="100" value="0">
-</div>
-<audio id="player"></audio>
-
-<!-- РЕДАКТИРОВАНИЕ ПРОФИЛЯ -->
-<div class="modal" id="mEdit" hidden>
-  <div class="sheet glass">
-    <h3>Профиль</h3>
-    <div class="edit-av">
-      <div class="avatar xl" id="eAv"></div>
-      <div class="row-c">
-        <label class="pill sm">📷 Фото<input type="file" id="eAvFile" accept="image/*" hidden></label>
-        <button class="pill sm" id="eAvDel" type="button">Удалить</button>
+      <div class="rec" id="recBar">
+        <div><span class="recdot"></span><span id="recTime">00:00</span></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-soft" id="recCancel">Отмена</button>
+          <button class="btn btn-main" id="recSend">Отправить</button>
+        </div>
       </div>
     </div>
-    <label class="field"><input id="eName" placeholder=" " maxlength="64"><span>Имя</span></label>
-    <label class="field"><textarea id="eBio" rows="2" placeholder=" " maxlength="200"></textarea><span>О себе</span></label>
-    <div class="row-c end">
-      <button class="pill" id="eCancel" type="button">Отмена</button>
-      <button class="pill primary" id="eSave" type="button">Сохранить</button>
+  </section>
+</main>
+
+<div class="ctx glass" id="ctx">
+  <button data-act="copy">Копировать</button>
+  <button data-act="edit" id="ctxEdit">Редактировать</button>
+  <button data-act="delete" class="d" id="ctxDel">Удалить</button>
+</div>
+
+<div class="overlay" id="profModal">
+  <div class="modal glass">
+    <div class="mhead">
+      <div class="mtitle" id="pmTitle">Профиль</div>
+      <button class="ibtn" data-close="profModal">✕</button>
     </div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div class="av lg" id="pAv"></div>
+      <button class="btn btn-soft" id="pAvBtn">Сменить аватар</button>
+      <input type="file" id="avInp" accept="image/*" class="hidden">
+    </div>
+
+    <div>
+      <label class="lbl" for="pName">Имя</label>
+      <input id="pName" class="field" maxlength="64" placeholder="Ваше имя">
+    </div>
+    <div>
+      <label class="lbl" for="pBio">О себе</label>
+      <textarea id="pBio" class="field" rows="3" maxlength="200" placeholder="Пара слов о себе"></textarea>
+    </div>
+
+    <div id="themeBlock">
+      <label class="lbl">Тема оформления</label>
+      <div class="seg" id="themeSeg">
+        <button data-theme-val="system">Системная</button>
+        <button data-theme-val="light">Светлая</button>
+        <button data-theme-val="dark">Тёмная</button>
+      </div>
+    </div>
+
+    <button class="btn btn-main btn-block" id="pSave">Сохранить профиль</button>
+
+    <div class="section-title">Музыка в профиле</div>
+    <div class="tlist" id="pTracks"></div>
+    <button class="btn btn-soft btn-block" id="pAddTrack">+ Добавить трек</button>
+    <input type="file" id="trackInp" accept="audio/*" class="hidden">
+
+    <button class="btn btn-danger btn-block" id="logoutBtn">Выйти из аккаунта</button>
   </div>
 </div>
 
-<!-- ДОБАВИТЬ ТРЕК -->
-<div class="modal" id="mTrack" hidden>
-  <div class="sheet glass">
-    <h3>Добавить трек</h3>
-    <label class="drop"><span id="tFileName">🎵 Выбрать аудио (mp3, m4a, ogg…)</span><input type="file" id="tFile" accept="audio/*" hidden></label>
-    <label class="drop"><span id="tCoverName">🖼 Обложка (необязательно)</span><input type="file" id="tCover" accept="image/*" hidden></label>
-    <label class="field"><input id="tTitle" placeholder=" " maxlength="100"><span>Название</span></label>
-    <label class="field"><input id="tArtist" placeholder=" " maxlength="100"><span>Исполнитель</span></label>
-    <div class="row-c end">
-      <button class="pill" id="tCancel" type="button">Отмена</button>
-      <button class="pill primary" id="tSave" type="button">Добавить</button>
+<div class="overlay" id="musicModal">
+  <div class="modal glass">
+    <div class="mhead">
+      <div class="mtitle" id="mmTitle">🎵 Музыка</div>
+      <button class="ibtn" data-close="musicModal">✕</button>
     </div>
+    <div class="tlist" id="mmList"></div>
   </div>
 </div>
 
-<div class="viewer" id="viewer" hidden><img id="vImg" alt=""></div>
-<div class="toast glass" id="toast"></div>
+<div class="mini glass" id="mini">
+  <div class="tcover" id="mCover">♪</div>
+  <div class="mid">
+    <div class="ttitle" id="mTitle">—</div>
+    <div class="tartist" id="mArtist">—</div>
+    <div class="prog" id="mProg"><i id="mBar"></i></div>
+  </div>
+  <div class="mctrl">
+    <button class="ibtn" id="mPrev" title="Назад">⏮</button>
+    <button class="ibtn mbig" id="mPlay" title="Играть / пауза">▶</button>
+    <button class="ibtn" id="mNext" title="Вперёд">⏭</button>
+    <button class="ibtn" id="mRepeat" title="Повтор">🔁</button>
+    <button class="ibtn" id="mClose" title="Закрыть">✕</button>
+  </div>
+</div>
+
+<div id="viewer"><img id="viewerImg" alt=""></div>
+<div class="toast" id="toast"></div>
+<audio id="player" preload="metadata"></audio>
 
 <script>
-const COLORS = ['#e17076','#7bc862','#e5ca77','#65aadd','#a695e7','#ee7aae','#6ec9cb','#faa774'];
 const $ = id => document.getElementById(id);
-const player = $('player');
 
-let ws;
-let token = localStorage.getItem('kq_token');
-let me = null, users = [];
-let view = 'empty', chat = null, profileUser = null;
-let queue = [], qi = -1;
-let pendingAv, tFile = null, tCover = null;
-let msgCache = {}, typingAt = {}, lastTyping = 0;
-let rec = null, recChunks = [], recStart = 0;
+const S = {
+  token: localStorage.getItem('kq_token') || '',
+  theme: localStorage.getItem('kq_theme') || 'system',
+  me: null,
+  users: [],
+  active: null,
+  msgs: [],
+  last: {},
+  unread: {},
+  drafts: {},
+  ws: null,
+  wsTimer: null,
+  typingSent: 0,
+  typingTimer: null,
+  editId: null,
+  ctxMsg: null,
+  rec: null,
+  recChunks: [],
+  recStart: 0,
+  recTimer: null,
+  recDiscard: false,
+  playlist: [],
+  playOwner: null,
+  trackIdx: -1,
+  repeat: 0,
+  profOwner: null,
+  musOwner: null
+};
 
-// ---------- утилиты ----------
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const colorOf = u => { let h = 0; for (const c of u) h = (h * 31 + c.charCodeAt(0)) | 0; return COLORS[Math.abs(h) % COLORS.length]; };
-const initial = u => ((u.name || u.username || '?').trim().charAt(0) || '?').toUpperCase();
-function paintAv(el, u) {
-  if (u.avatar) { el.style.background = `url("${u.avatar}") center/cover`; el.textContent = ''; }
-  else { el.style.background = colorOf(u.username); el.textContent = initial(u); }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-const hm = t => new Date(t).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
-const timeStr = t => new Date(t).toDateString() === new Date().toDateString()
-  ? hm(t) : new Date(t).toLocaleDateString('ru', { day: 'numeric', month: 'short' });
-const fmtTime = s => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
-const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ';
-function toast(t) {
+function fmtTime(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+function initial(u) {
+  return ((u.name || u.username || '?').trim()[0] || '?').toUpperCase();
+}
+function avatarHTML(u) {
+  return u && u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc(initial(u || {}));
+}
+function renderAvatar(el, u) {
+  if (el && u) el.innerHTML = avatarHTML(u);
+}
+function toast(text, err = false) {
   const el = $('toast');
-  el.textContent = t; el.classList.add('show');
+  el.textContent = text;
+  el.className = 'toast on' + (err ? ' err' : '');
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => el.classList.remove('show'), 2200);
+  toast.t = setTimeout(() => { el.className = 'toast' + (err ? ' err' : ''); }, 2800);
 }
 
-// ---------- тема ----------
-function applyTheme(t) {
-  localStorage.setItem('kq_theme', t);
-  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-}
-applyTheme(localStorage.getItem('kq_theme') || 'system');
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(localStorage.getItem('kq_theme') || 'system'));
-
-// ---------- соединение ----------
-function connect() {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => { if (token) emit({ type: 'auth', token }); };
-  ws.onmessage = e => handle(JSON.parse(e.data));
-  ws.onclose = () => setTimeout(connect, 1500);
-}
-function emit(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
-
-function handle(m) {
-  switch (m.type) {
-    case 'session':
-      token = m.token; localStorage.setItem('kq_token', token);
-      me = m.me; showApp(); break;
-    case 'auth_failed':
-      token = null; localStorage.removeItem('kq_token'); showAuth(); break;
-    case 'error':
-      if (me) toast(m.message); else $('aErr').textContent = m.message;
-      break;
-    case 'users':
-      users = m.users; renderList();
-      if (chat) updateChatHead();
-      refreshProfile(); break;
-    case 'me':
-      me = m.user; paintAv($('myAv'), me); refreshProfile(); break;
-    case 'history':
-      msgCache[m.with] = m.messages;
-      if (chat && chat.username === m.with) renderMessages();
-      break;
-    case 'message':
-      onMessage(m.msg); break;
-    case 'typing':
-      typingAt[m.from] = Date.now();
-      if (chat && chat.username === m.from) { updateChatHead(); setTimeout(updateChatHead, 3100); }
-      break;
+async function api(path, opts = {}) {
+  const headers = {};
+  if (S.token) headers['x-token'] = S.token;
+  let body = opts.body;
+  if (opts.json !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(opts.json);
   }
+  let res;
+  try {
+    res = await fetch(path, { method: opts.method || 'GET', headers, body });
+  } catch (e) {
+    throw new Error('NETWORK');
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok || (data && data.error)) {
+    const err = new Error((data && data.error) || ('Ошибка ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
 }
 
-// ---------- вход ----------
-function showAuth() {
-  $('app').hidden = true; $('tabbar').hidden = true; $('auth').hidden = false;
-}
-function showApp() {
-  $('auth').hidden = true; $('app').hidden = false; $('tabbar').hidden = false;
-  paintAv($('myAv'), me);
-  showView(); renderList();
-}
-function login() {
-  const username = $('aUser').value.trim();
-  const password = $('aPass').value;
-  $('aErr').textContent = '';
-  if (!username || !password) { $('aErr').textContent = 'Заполните оба поля'; return; }
-  if (!ws || ws.readyState !== 1) { $('aErr').textContent = 'Нет соединения с сервером…'; return; }
-  emit({ type: 'login', username, password });
-}
-$('aBtn').onclick = login;
-$('aPass').onkeydown = e => { if (e.key === 'Enter') login(); };
-
-function logout() {
-  emit({ type: 'logout' });
-  token = null; localStorage.removeItem('kq_token');
-  me = null; chat = null; view = 'empty'; users = []; msgCache = {};
-  queue = []; qi = -1; player.pause(); updateMini();
-  $('aPass').value = '';
-  $('app').classList.remove('open');
-  showAuth();
+async function upload(blob, name = 'file') {
+  const fd = new FormData();
+  fd.append('file', blob, name);
+  return api('/api/upload', { method: 'POST', body: fd });
 }
 
-// ---------- навигация ----------
-function showView() {
-  $('empty').hidden = view !== 'empty';
-  $('chat').hidden = view !== 'chat';
-  $('profile').hidden = view !== 'profile';
-  $('app').classList.toggle('in-chat', view === 'chat');
-  document.querySelectorAll('.tab').forEach(t =>
-    t.classList.toggle('on', t.dataset.tab === (view === 'profile' ? 'profile' : 'chats')));
+async function refreshMe() {
+  S.me = await api('/api/me');
 }
-function goChats() {
-  $('app').classList.remove('open');
-  if (view === 'profile') view = chat ? 'chat' : 'empty';
-  showView(); renderList();
-}
-function openChat(username) {
-  chat = users.find(u => u.username === username);
-  if (!chat) return;
-  view = 'chat'; showView();
-  $('app').classList.add('open');
-  $('inp').value = ''; autoGrow();
-  updateChatHead();
-  renderMessages();
-  emit({ type: 'history', with: username });
-  renderList();
-}
-function openProfile(username) {
-  const u = username === me.username ? me : users.find(x => x.username === username);
-  if (!u) return;
-  profileUser = u.username; view = 'profile'; showView();
-  $('app').classList.add('open');
-  renderProfile(u);
-  $('profile').scrollTop = 0;
-}
-function refreshProfile() {
-  if (view !== 'profile' || !me) return;
-  const u = profileUser === me.username ? me : users.find(x => x.username === profileUser);
-  if (u) renderProfile(u);
-}
-document.querySelectorAll('.tab').forEach(t => t.onclick = () =>
-  t.dataset.tab === 'chats' ? goChats() : openProfile(me.username));
-$('btnMe').onclick = () => openProfile(me.username);
-$('btnBack').onclick = () => { chat = null; view = 'empty'; goChats(); };
-$('chatInfo').onclick = $('chatAv').onclick = () => chat && openProfile(chat.username);
 
-// ---------- список чатов ----------
-function renderList() {
-  const q = $('search').value.trim().toLowerCase().replace(/^@/, '');
-  const list = users
-    .filter(u => !q || u.username.includes(q) || (u.name || '').toLowerCase().includes(q))
-    .sort((a, b) => (b.last?.time || 0) - (a.last?.time || 0) || a.username.localeCompare(b.username));
-  const box = $('chatList');
-  box.innerHTML = list.length ? list.map(u => `
-    <div class="citem ${chat && chat.username === u.username ? 'on' : ''}" data-u="${esc(u.username)}">
-      <div class="avatar md ${u.online ? 'online' : ''}" data-av></div>
-      <div class="grow">
-        <div class="row"><span class="nm">${esc(u.name || u.username)}</span><span class="tm">${u.last ? timeStr(u.last.time) : ''}</span></div>
-        <div class="row"><span class="pv">${u.last ? (u.last.fromMe ? 'Вы: ' : '') + esc(u.last.text) : '@' + esc(u.username)}</span></div>
-      </div>
-    </div>`).join('') : '<div class="hint">Никого не найдено</div>';
-  box.querySelectorAll('.citem').forEach(el => {
-    const u = users.find(x => x.username === el.dataset.u);
-    paintAv(el.querySelector('[data-av]'), u);
-    el.onclick = () => openChat(u.username);
+function wsSend(obj, silent = false) {
+  if (S.ws && S.ws.readyState === 1) {
+    S.ws.send(JSON.stringify(obj));
+    return true;
+  }
+  if (!silent) toast('Нет соединения с сервером', true);
+  return false;
+}
+
+function applyTheme() {
+  const light = window.matchMedia('(prefers-color-scheme: light)').matches;
+  const t = S.theme === 'system' ? (light ? 'light' : 'dark') : S.theme;
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('[data-theme-val]').forEach(b => {
+    b.classList.toggle('on', b.dataset.themeVal === S.theme);
   });
 }
-$('search').oninput = renderList;
-
-function updateChatHead() {
-  const u = users.find(x => x.username === chat.username) || chat;
-  chat = u;
-  const typing = Date.now() - (typingAt[u.username] || 0) < 3000;
-  $('chatName').textContent = u.name || u.username;
-  $('chatStatus').textContent = typing ? 'печатает…'
-    : u.online ? 'в сети'
-    : u.lastSeen ? 'был(а) ' + timeStr(u.lastSeen) : 'не в сети';
-  $('chatStatus').classList.toggle('typing', typing);
-  paintAv($('chatAv'), u);
+function setTheme(v) {
+  S.theme = v;
+  localStorage.setItem('kq_theme', v);
+  applyTheme();
 }
 
-// ---------- сообщения ----------
-function bubble(m) {
-  const mine = m.from === me.username;
-  let html = '';
-  const f = m.file;
-  if (f) {
-    if (f.type.startsWith('image/')) html += `<img class="media" src="${f.url}" data-view="${f.url}" alt="">`;
-    else if (f.type.startsWith('video/')) html += `<video class="media" src="${f.url}" controls preload="metadata"></video>`;
-    else if (f.type.startsWith('audio/')) html += `<audio class="voice" src="${f.url}" controls preload="metadata"></audio>`;
-    else html += `<a class="file" href="${f.url}" download="${esc(f.name)}">📄 ${esc(f.name)}<small>${fmtSize(f.size)}</small></a>`;
+async function checkServer() {
+  const srv = $('srv'), txt = $('srvTxt');
+  if (location.protocol === 'file:') {
+    srv.className = 'srv bad';
+    txt.textContent = 'Файл открыт напрямую. Нужен запуск через npm start';
+    $('fileWarn').classList.remove('hidden');
+    return false;
   }
-  if (m.text) html += `<div class="txt">${esc(m.text)}</div>`;
-  html += `<span class="meta">${hm(m.time)}</span>`;
-  return `<div class="bubble ${mine ? 'out' : 'in'}">${html}</div>`;
+  try {
+    await fetch('/api/me', { headers: S.token ? { 'x-token': S.token } : {} });
+    srv.className = 'srv ok';
+    txt.textContent = 'Сервер на связи';
+    return true;
+  } catch (e) {
+    srv.className = 'srv bad';
+    txt.textContent = 'Сервер не отвечает. Запустите npm start и откройте http://localhost:3000';
+    return false;
+  }
 }
-function renderMessages() {
-  const list = msgCache[chat.username] || [];
+
+function showAuthErr(msg) {
+  const el = $('authErr');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('authErr').classList.add('hidden');
+
+  const username = $('uInp').value.trim().toLowerCase().replace(/^@/, '');
+  const password = $('pInp').value;
+
+  if (!/^[a-z0-9_]{3,32}$/.test(username)) {
+    showAuthErr('Юзернейм: от 3 до 32 символов, латиница, цифры и знак _');
+    return;
+  }
+  if (password.length < 4) {
+    showAuthErr('Пароль должен быть не короче 4 символов');
+    return;
+  }
+
+  const btn = $('loginBtn');
+  btn.disabled = true;
+  btn.textContent = 'Входим…';
+  try {
+    const data = await api('/api/login', { method: 'POST', json: { username, password } });
+    S.token = data.token;
+    S.me = data.me;
+    localStorage.setItem('kq_token', S.token);
+    toast(data.created ? 'Аккаунт создан. Добро пожаловать!' : 'С возвращением!');
+    startApp();
+  } catch (err) {
+    showAuthErr(err.message === 'NETWORK'
+      ? 'Не удалось связаться с сервером. Запущен ли npm start?'
+      : err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Войти';
+  }
+});
+
+async function restoreSession() {
+  const ok = await checkServer();
+  if (!ok || !S.token) return;
+  try {
+    await refreshMe();
+    startApp();
+  } catch (e) {
+    if (e.status === 401) {
+      localStorage.removeItem('kq_token');
+      S.token = '';
+    }
+  }
+}
+
+function startApp() {
+  $('auth').classList.add('hidden');
+  $('app').classList.add('on');
+  renderMe();
+  loadUsers();
+  connectWS();
+}
+
+function renderMe() {
+  if (!S.me) return;
+  $('meName').textContent = S.me.name || S.me.username;
+  $('meTag').textContent = '@' + S.me.username;
+  renderAvatar($('meAv'), S.me);
+}
+
+async function loadUsers() {
+  try {
+    S.users = await api('/api/users');
+    renderChats();
+  } catch (e) {}
+}
+
+function connectWS() {
+  clearTimeout(S.wsTimer);
+  if (S.ws && (S.ws.readyState === 0 || S.ws.readyState === 1)) return;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(S.token)}`);
+  S.ws = ws;
+  ws.onmessage = ev => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch (e) { return; }
+    onWS(d);
+  };
+  ws.onclose = ev => {
+    if (ev.code === 4001) {
+      toast('Сессия истекла, войдите снова', true);
+      logout();
+      return;
+    }
+    S.wsTimer = setTimeout(connectWS, 2500);
+  };
+}
+
+function onWS(d) {
+  switch (d.type) {
+    case 'presence':
+      S.users = d.users || [];
+      renderChats();
+      if (S.active) {
+        const u = S.users.find(x => x.username === S.active.username);
+        if (u) S.active = u;
+        updateHead();
+      }
+      break;
+    case 'message':
+      onNewMessage(d.msg);
+      break;
+    case 'updated': {
+      const i = S.msgs.findIndex(m => m.id === d.msg.id);
+      if (i >= 0) {
+        S.msgs[i] = d.msg;
+        renderMsgs();
+      }
+      break;
+    }
+    case 'read':
+      if (S.active && d.by === S.active.username) {
+        (d.ids || []).forEach(id => {
+          const m = S.msgs.find(x => x.id === id);
+          if (m) m.read = true;
+        });
+        renderMsgs();
+      }
+      break;
+    case 'typing':
+      if (S.active && d.from === S.active.username) showTyping();
+      break;
+  }
+}
+
+function onNewMessage(m) {
+  if (!S.me) return;
+  const me = S.me.username;
+  const other = m.from === me ? m.to : m.from;
+  S.last[other] = m;
+
+  if (S.active && other === S.active.username) {
+    if (!S.msgs.some(x => x.id === m.id)) S.msgs.push(m);
+    renderMsgs();
+    if (m.from !== me) wsSend({ type: 'read', with: S.active.username }, true);
+  } else if (m.from !== me) {
+    S.unread[m.from] = (S.unread[m.from] || 0) + 1;
+    if (!S.users.some(u => u.username === m.from)) loadUsers();
+    const u = S.users.find(x => x.username === m.from);
+    toast('Новое сообщение от ' + ((u && (u.name || u.username)) || m.from));
+  }
+  renderChats();
+}
+
+function showTyping() {
+  const el = $('hStat');
+  el.textContent = 'печатает…';
+  el.className = 'hstat on';
+  clearTimeout(S.typingTimer);
+  S.typingTimer = setTimeout(updateHead, 2500);
+}
+
+function renderChats() {
+  if (!S.me) return;
+  const q = $('search').value.trim().toLowerCase();
+  const list = $('chats');
+  list.innerHTML = '';
+
+  const users = S.users
+    .filter(u => u.username !== S.me.username)
+    .filter(u => !q || u.username.includes(q) || (u.name || '').toLowerCase().includes(q))
+    .sort((a, b) => (b.online - a.online) || (a.name || a.username).localeCompare(b.name || b.username));
+
+  if (!users.length) {
+    list.innerHTML = '<div class="noresult">Пока никого нет. Попросите друзей зарегистрироваться в мессенджере.</div>';
+    return;
+  }
+
+  users.forEach(u => {
+    const last = S.last[u.username];
+    let prev = u.bio ? u.bio : '@' + u.username;
+    if (last) {
+      const who = last.from === S.me.username ? 'Вы: ' : '';
+      const body = last.deleted ? 'Сообщение удалено' : (last.text || (last.file ? '📎 Вложение' : ''));
+      prev = who + body;
+    }
+    const unread = S.unread[u.username] || 0;
+
+    const el = document.createElement('div');
+    el.className = 'chat' + (S.active && S.active.username === u.username ? ' active' : '');
+    el.innerHTML = `
+      <div class="avw">
+        <div class="av">${avatarHTML(u)}</div>
+        ${u.online ? '<span class="on-dot"></span>' : ''}
+      </div>
+      <div class="chat-body">
+        <div class="row">
+          <span class="cname">${esc(u.name || u.username)}</span>
+          <span class="ctime">${last ? fmtTime(last.time) : ''}</span>
+        </div>
+        <div class="row">
+          <span class="cprev">${esc(prev)}</span>
+          ${unread ? `<span class="badge">${unread}</span>` : ''}
+        </div>
+      </div>`;
+    el.addEventListener('click', () => openChat(u));
+    list.appendChild(el);
+  });
+}
+
+async function openChat(u) {
+  if (S.active) S.drafts[S.active.username] = $('msgInp').value;
+  S.active = u;
+  S.unread[u.username] = 0;
+  cancelEdit();
+  $('msgInp').value = S.drafts[u.username] || '';
+  document.body.classList.add('chat-open');
+  $('inputBar').classList.remove('hidden');
+  $('msgs').innerHTML = '<div class="empty">Загрузка…</div>';
+  updateHead();
+  renderChats();
+
+  try {
+    const history = await api(`/api/history/${encodeURIComponent(u.username)}`);
+    if (!S.active || S.active.username !== u.username) return;
+    S.msgs = history;
+    if (history.length) S.last[u.username] = history[history.length - 1];
+    renderMsgs();
+    renderChats();
+    if (history.some(m => m.from === u.username && !m.read)) {
+      wsSend({ type: 'read', with: u.username }, true);
+    }
+  } catch (e) {
+    toast('Не удалось загрузить историю', true);
+  }
+}
+
+function updateHead() {
+  const u = S.active;
+  if (!u) {
+    $('hName').textContent = 'Выберите чат';
+    $('hStat').textContent = '';
+    return;
+  }
+  $('hName').textContent = u.name || u.username;
+  renderAvatar($('hAv'), u);
+  const stat = $('hStat');
+  if (u.online) {
+    stat.textContent = 'в сети';
+    stat.className = 'hstat on';
+  } else {
+    stat.textContent = u.lastSeen ? 'был(а) в ' + fmtTime(u.lastSeen) : 'не в сети';
+    stat.className = 'hstat';
+  }
+}
+
+function guessKind(url) {
+  if (/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(url)) return 'image';
+  if (/\.(mp4|mov|m4v)$/i.test(url)) return 'video';
+  if (/\.(ogg|mp3|wav|m4a|aac|opus|flac|webm)$/i.test(url)) return 'audio';
+  return 'file';
+}
+
+function fileHTML(f) {
+  const url = f.url;
+  const name = f.name || 'Файл';
+  const kind = f.kind || guessKind(url);
+  if (kind === 'image') return `<div class="media"><img src="${esc(url)}" alt="" data-view="${esc(url)}"></div>`;
+  if (kind === 'video') return `<div class="media"><video src="${esc(url)}" controls preload="metadata"></video></div>`;
+  if (kind === 'voice' || kind === 'audio') return `<div class="media"><audio src="${esc(url)}" controls preload="metadata"></audio></div>`;
+  return `<a class="filelink" href="${esc(url)}" target="_blank" rel="noopener" download>📎 <span>${esc(name)}</span></a>`;
+}
+
+function renderMsgs() {
   const box = $('msgs');
-  box.innerHTML = list.length ? list.map(bubble).join('') : '<div class="hint">Сообщений пока нет. Напишите первым 👋</div>';
+  if (!S.active || !S.me) return;
+  if (!S.msgs.length) {
+    box.innerHTML = '<div class="empty">Сообщений пока нет. Напишите первым!</div>';
+    return;
+  }
+  box.innerHTML = '';
+  S.msgs.forEach(m => {
+    const out = m.from === S.me.username;
+    const b = document.createElement('div');
+    b.className = 'bubble ' + (out ? 'out' : 'in') + (m.deleted ? ' del' : '');
+
+    let html = '';
+    if (m.deleted) {
+      html += '<div class="txt">Сообщение удалено</div>';
+    } else {
+      if (m.text) html += `<div class="txt">${esc(m.text)}</div>`;
+      if (m.file) html += fileHTML(m.file);
+    }
+    html += `<div class="meta">${m.edited && !m.deleted ? '<span>изм.</span>' : ''}<span>${fmtTime(m.time)}</span>${out ? `<span>${m.read ? '✓✓' : '✓'}</span>` : ''}</div>`;
+    b.innerHTML = html;
+
+    b.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      openCtx(e.clientX, e.clientY, m);
+    });
+    let pressTimer = null;
+    b.addEventListener('touchstart', e => {
+      const t = e.touches[0];
+      pressTimer = setTimeout(() => openCtx(t.clientX, t.clientY, m), 450);
+    }, { passive: true });
+    b.addEventListener('touchend', () => clearTimeout(pressTimer));
+    b.addEventListener('touchmove', () => clearTimeout(pressTimer));
+
+    box.appendChild(b);
+  });
   box.scrollTop = box.scrollHeight;
 }
-function onMessage(m) {
-  const other = m.from === me.username ? m.to : m.from;
-  (msgCache[other] ||= []).push(m);
-  if (m.from !== me.username) typingAt[m.from] = 0;
-  if (chat && chat.username === other) {
-    const box = $('msgs');
-    box.querySelector('.hint')?.remove();
-    box.insertAdjacentHTML('beforeend', bubble(m));
-    box.scrollTop = box.scrollHeight;
+
+$('msgs').addEventListener('click', e => {
+  const src = e.target.dataset && e.target.dataset.view;
+  if (src) openViewer(src);
+});
+
+function openCtx(x, y, m) {
+  S.ctxMsg = m;
+  const own = m.from === S.me.username && !m.deleted;
+  $('ctxEdit').style.display = own && !m.file ? 'block' : 'none';
+  $('ctxDel').style.display = own ? 'block' : 'none';
+  const copyBtn = $('ctx').querySelector('[data-act="copy"]');
+  copyBtn.style.display = (m.text && !m.deleted) ? 'block' : 'none';
+  const c = $('ctx');
+  c.classList.add('on');
+  const w = c.offsetWidth, h = c.offsetHeight;
+  c.style.left = Math.min(x, window.innerWidth - w - 8) + 'px';
+  c.style.top = Math.min(y, window.innerHeight - h - 8) + 'px';
+}
+function hideCtx() { $('ctx').classList.remove('on'); }
+
+$('ctx').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  const act = btn && btn.dataset.act;
+  const m = S.ctxMsg;
+  hideCtx();
+  if (!act || !m) return;
+  if (act === 'copy') {
+    const text = m.text || '';
+    navigator.clipboard.writeText(text)
+      .then(() => toast('Скопировано'))
+      .catch(() => toast('Не удалось скопировать', true));
+  }
+  if (act === 'edit') startEdit(m);
+  if (act === 'delete' && confirm('Удалить сообщение?')) {
+    wsSend({ type: 'delete', id: m.id });
+  }
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ctx')) hideCtx();
+});
+
+function startEdit(m) {
+  S.editId = m.id;
+  $('msgInp').value = m.text || '';
+  $('editBar').classList.remove('hidden');
+  $('msgInp').focus();
+}
+function cancelEdit() {
+  S.editId = null;
+  $('editBar').classList.add('hidden');
+  if (S.active) $('msgInp').value = S.drafts[S.active.username] || '';
+}
+$('cancelEdit').addEventListener('click', cancelEdit);
+
+function sendMessage() {
+  const inp = $('msgInp');
+  const text = inp.value.trim();
+  if (!text || !S.active) return;
+  if (text.length > 4000) {
+    toast('Слишком длинное сообщение (максимум 4000 символов)', true);
+    return;
+  }
+  if (S.editId) {
+    wsSend({ type: 'edit', id: S.editId, text });
+    S.editId = null;
+    $('editBar').classList.add('hidden');
+    inp.value = '';
+    return;
+  }
+  if (wsSend({ type: 'send', to: S.active.username, text })) {
+    inp.value = '';
+    S.drafts[S.active.username] = '';
   }
 }
-$('msgs').onclick = e => {
-  const src = e.target.dataset.view;
-  if (src) { $('vImg').src = src; $('viewer').hidden = false; }
-};
-$('viewer').onclick = () => { $('viewer').hidden = true; };
 
-$('composer').onsubmit = e => {
-  e.preventDefault();
-  const text = $('inp').value.trim();
-  if (!text || !chat) return;
-  emit({ type: 'send', to: chat.username, text });
-  $('inp').value = ''; autoGrow();
-};
-$('inp').onkeydown = e => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('composer').requestSubmit(); }
-};
-$('inp').oninput = () => {
-  autoGrow();
-  if (chat && Date.now() - lastTyping > 2000) {
-    lastTyping = Date.now();
-    emit({ type: 'typing', to: chat.username });
+$('sendBtn').addEventListener('click', sendMessage);
+$('msgInp').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
   }
-};
-function autoGrow() {
-  const t = $('inp');
-  t.style.height = 'auto';
-  t.style.height = Math.min(t.scrollHeight, 140) + 'px';
-}
+  if (e.key === 'Escape' && S.editId) cancelEdit();
+});
+$('msgInp').addEventListener('input', () => {
+  if (S.active && !S.editId && Date.now() - S.typingSent > 2000) {
+    S.typingSent = Date.now();
+    wsSend({ type: 'typing', to: S.active.username }, true);
+  }
+});
 
-// ---------- загрузка и отправка файлов ----------
-async function upload(file) {
-  const fd = new FormData();
-  fd.append('file', file);
-  const r = await fetch('/api/upload', { method: 'POST', headers: { 'x-token': token }, body: fd });
-  if (!r.ok) throw new Error('upload');
-  return r.json();
-}
-async function sendFile(file) {
-  if (!chat) return;
-  try {
-    const f = await upload(file);
-    emit({ type: 'send', to: chat.username, file: f });
-  } catch { toast('Не удалось отправить файл'); }
-}
-$('btnAttach').onclick = () => $('fileIn').click();
-$('fileIn').onchange = e => {
+$('attachBtn').addEventListener('click', () => $('fileInp').click());
+$('fileInp').addEventListener('change', async e => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (f) sendFile(f);
-};
+  if (!f || !S.active) return;
+  await sendFile(f, f.name, null, S.active);
+});
 
-// голосовое сообщение
-$('btnRec').onclick = async () => {
-  if (rec) return rec.stop();
-  if (!chat) return;
+async function sendFile(blob, name, kind, target) {
+  toast('Отправка…');
+  try {
+    const file = await upload(blob, name);
+    if (kind) file.kind = kind;
+    wsSend({ type: 'send', to: target.username, file });
+  } catch (err) {
+    toast('Не удалось загрузить: ' + err.message, true);
+  }
+}
+
+function openViewer(src) {
+  $('viewerImg').src = src;
+  $('viewer').classList.add('on');
+}
+$('viewer').addEventListener('click', () => $('viewer').classList.remove('on'));
+
+$('micBtn').addEventListener('click', startRec);
+$('recCancel').addEventListener('click', () => stopRec(true));
+$('recSend').addEventListener('click', () => stopRec(false));
+
+async function startRec() {
+  if (S.rec || !S.active) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    toast('Запись голоса не поддерживается этим браузером', true);
+    return;
+  }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch { return toast('Нет доступа к микрофону'); }
-  const r = new MediaRecorder(stream);
-  rec = r; recChunks = []; recStart = Date.now();
-  r.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
-  r.onstop = () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    toast('Нет доступа к микрофону', true);
+    return;
+  }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+    .find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  const target = S.active;
+  S.recChunks = [];
+  S.recDiscard = false;
+
+  rec.ondataavailable = e => { if (e.data && e.data.size) S.recChunks.push(e.data); };
+  rec.onstop = async () => {
     stream.getTracks().forEach(t => t.stop());
-    const dur = Date.now() - recStart;
-    const blob = new Blob(recChunks, { type: r.mimeType || 'audio/webm' });
-    rec = null; setRec(false);
-    if (dur > 800) sendFile(new File([blob], 'voice.webm', { type: blob.type }));
+    const dur = Date.now() - S.recStart;
+    const type = rec.mimeType || mime || 'audio/webm';
+    const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+    const blob = new Blob(S.recChunks, { type });
+    const discard = S.recDiscard;
+    S.rec = null;
+    hideRec();
+    if (discard) return;
+    if (dur < 800 || !S.recChunks.length) {
+      toast('Слишком короткое голосовое');
+      return;
+    }
+    await sendFile(blob, 'voice.' + ext, 'voice', target);
   };
-  r.start(); setRec(true);
-};
-function setRec(on) {
-  $('btnRec').classList.toggle('rec', on);
-  $('btnRec').textContent = on ? '⏹' : '🎤';
-  $('inp').placeholder = on ? 'Запись… нажмите ⏹, чтобы отправить' : 'Сообщение';
+
+  S.rec = rec;
+  S.recStart = Date.now();
+  rec.start(250);
+  $('recBar').classList.add('on');
+  S.recTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - S.recStart) / 1000);
+    $('recTime').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }, 250);
 }
 
-// ---------- профиль: рендер ----------
-function tracksHTML(u, isMe) {
-  const list = u.music || [];
-  if (!list.length) return `<div class="hint">${isMe ? 'Добавьте музыку — её смогут слушать все' : 'Музыки пока нет'}</div>`;
-  const cur = queue[qi];
-  return list.map((t, i) => `
-    <div class="track ${cur && cur.id === t.id ? 'playing' : ''}" data-act="play" data-i="${i}">
-      <div class="cover" style="${t.cover ? `background-image:url('${t.cover}')` : ''}">${t.cover ? '' : '🎵'}</div>
-      <div class="grow"><div class="tt">${esc(t.title)}</div><div class="ta">${esc(t.artist || 'Неизвестный исполнитель')}</div></div>
-      ${isMe ? `<button class="ib" data-act="del" data-id="${t.id}" title="Удалить">🗑</button>` : ''}
-      <span class="playico">▶</span>
-    </div>`).join('');
+function hideRec() {
+  clearInterval(S.recTimer);
+  $('recBar').classList.remove('on');
 }
-function renderProfile(u) {
-  const isMe = u.username === me.username;
-  const cur = localStorage.getItem('kq_theme') || 'system';
-  $('profile').innerHTML = `
-    <div class="prof-hero glass">
-      <button class="ib back-prof" data-act="back">←</button>
-      <div class="avatar xl ${isMe ? 'editable' : ''}" id="pAv" ${isMe ? 'data-act="edit"' : ''}></div>
-      <div class="pname">${esc(u.name || u.username)}${u.verified ? ' <span class="badge">✓</span>' : ''}</div>
-      <div class="puser">@${esc(u.username)} · ${u.online ? '<span class="gr">в сети</span>' : 'не в сети'}</div>
-      ${u.bio ? `<div class="pbio">${esc(u.bio)}</div>` : ''}
-      <div class="pactions">
-        ${isMe
-          ? `<button class="pill" data-act="edit">✏️ Редактировать</button><button class="pill" data-act="settings">⚙️ Настройки</button>`
-          : `<button class="pill primary" data-act="write">💬 Написать</button>`}
-      </div>
-    </div>
 
-    <div class="glass card">
-      <div class="card-h"><span>🎵 Музыка</span>${isMe ? '<button class="pill sm" data-act="addTrack">+ Добавить</button>' : ''}</div>
-      ${tracksHTML(u, isMe)}
-    </div>
+function stopRec(discard) {
+  if (!S.rec) return;
+  S.recDiscard = discard;
+  if (S.rec.state !== 'inactive') S.rec.stop();
+  else hideRec();
+}
 
-    ${isMe ? `
-    <div class="glass card" id="setCard">
-      <div class="card-h"><span>🎨 Оформление</span></div>
-      <div class="seg">
-        <button data-act="theme" data-theme="system" class="${cur === 'system' ? 'on' : ''}">Система</button>
-        <button data-act="theme" data-theme="light" class="${cur === 'light' ? 'on' : ''}">Светлая</button>
-        <button data-act="theme" data-theme="dark" class="${cur === 'dark' ? 'on' : ''}">Тёмная</button>
+function openProfile(user) {
+  if (!user || !S.me) return;
+  const me = user.username === S.me.username;
+  const u = me ? S.me : user;
+  S.profOwner = u;
+  $('pmTitle').textContent = me ? 'Мой профиль' : 'Профиль';
+  renderAvatar($('pAv'), u);
+  $('pName').value = u.name || '';
+  $('pBio').value = u.bio || '';
+  $('pName').disabled = !me;
+  $('pBio').disabled = !me;
+  ['pAvBtn', 'pSave', 'pAddTrack', 'logoutBtn', 'themeBlock'].forEach(id => {
+    $(id).classList.toggle('hidden', !me);
+  });
+  renderTrackList(u, me, $('pTracks'));
+  $('profModal').classList.add('on');
+}
+
+$('meBtn').addEventListener('click', () => openProfile(S.me));
+$('headBtn').addEventListener('click', () => { if (S.active) openProfile(S.active); });
+
+$('pSave').addEventListener('click', async () => {
+  try {
+    await api('/api/profile', {
+      method: 'POST',
+      json: { name: $('pName').value.trim(), bio: $('pBio').value.trim() }
+    });
+    await refreshMe();
+    renderMe();
+    $('profModal').classList.remove('on');
+    toast('Профиль сохранён');
+  } catch (err) {
+    toast('Ошибка сохранения: ' + err.message, true);
+  }
+});
+
+$('pAvBtn').addEventListener('click', () => $('avInp').click());
+$('avInp').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!f.type.startsWith('image/')) {
+    toast('Выберите изображение', true);
+    return;
+  }
+  try {
+    toast('Загружаем аватар…');
+    const up = await upload(f, f.name);
+    await api('/api/profile', { method: 'POST', json: { avatar: up.url } });
+    await refreshMe();
+    renderMe();
+    renderAvatar($('pAv'), S.me);
+    toast('Аватар обновлён');
+  } catch (err) {
+    toast('Ошибка аватара: ' + err.message, true);
+  }
+});
+
+$('logoutBtn').addEventListener('click', logout);
+
+async function logout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch (e) {}
+  S.token = '';
+  localStorage.removeItem('kq_token');
+  if (S.ws) {
+    S.ws.onclose = null;
+    try { S.ws.close(); } catch (e) {}
+  }
+  location.reload();
+}
+
+function isCurrent(owner, t) {
+  const cur = S.playlist[S.trackIdx];
+  return !!cur && S.playOwner === owner.username && cur.id === t.id;
+}
+
+function renderTrackList(owner, editable, container) {
+  const tracks = owner.tracks || [];
+  container.innerHTML = '';
+  if (!tracks.length) {
+    const msg = editable
+      ? 'Пока пусто. Добавьте mp3, ogg или wav, и трек появится в вашем профиле.'
+      : 'Музыки пока нет';
+    container.innerHTML = `<div class="empty" style="padding:6px 0;text-align:left;font-size:13.5px">${msg}</div>`;
+    return;
+  }
+  tracks.forEach((t, i) => {
+    const el = document.createElement('div');
+    el.className = 'track' + (isCurrent(owner, t) ? ' playing' : '');
+    el.innerHTML = `
+      <div class="tcover">${t.cover ? `<img src="${esc(t.cover)}" alt="">` : '♪'}</div>
+      <div class="tinfo">
+        <div class="ttitle">${esc(t.title || 'Трек')}</div>
+        <div class="tartist">${esc(t.artist || owner.name || owner.username)}</div>
       </div>
-      <button class="pill danger wide" data-act="logout">Выйти из аккаунта</button>
-    </div>` : ''}
-  `;
-  const av = $('pAv');
-  paintAv(av, u);
-  if (isMe) av.insertAdjacentHTML('beforeend', 
+      <button class="tplay" title="Играть">▶</button>
+      ${editable ? '<button class="tdel" title="Удалить трек">✕</button>' : ''}`;
+    el.addEventListener('click', () => playList(owner, i));
+    if (editable) {
+      el.querySelector('.tdel').addEventListener('click', e => {
+        e.stopPropagation();
+        deleteTrack(t);
+      });
+    }
+    container.appendChild(el);
+  });
+}
+
+function refreshTrackViews() {
+  if ($('profModal').classList.contains('on') && S.profOwner && S.me) {
+    const owner = S.profOwner.username === S.me.username ? S.me : S.profOwner;
+    renderTrackList(owner, owner.username === S.me.username, $('pTracks'));
+  }
+  if ($('musicModal').classList.contains('on') && S.musOwner) {
+    renderTrackList(S.musOwner, false, $('mmList'));
+  }
+}
+
+function openMusic(user) {
+  if (!user) return;
+  S.musOwner = user;
+  $('mmTitle').textContent = '🎵 ' + (user.name || user.username);
+  renderTrackList(user, false, $('mmList'));
+  $('musicModal').classList.add('on');
+}
+$('musicBtn').addEventListener('click', () => openMusic(S.me));
+$('hMusic').addEventListener('click', () => { if (S.active) openMusic(S.active); });
+
+$('pAddTrack').addEventListener('click', () => $('trackInp').click());
+$('trackInp').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!f.type.startsWith('audio/') && !/\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i.test(f.name)) {
+    toast('Это не аудиофайл', true);
+    return;
+  }
+  try {
+    toast('Загружаем трек…');
+    const up = await upload(f, f.name);
+    const title = f.name.replace(/\.[^.]+$/, '').slice(0, 120);
+    await api('/api/tracks', {
+      method: 'POST',
+      json: { url: up.url, title, artist: S.me.name || S.me.username }
+    });
+    await refreshMe();
+    renderTrackList(S.me, true, $('pTracks'));
+    toast('Трек добавлен в профиль');
+  } catch (err) {
+    toast('Ошибка загрузки трека: ' + err.message, true);
+  }
+});
+
+async function deleteTrack(t) {
+  if (!confirm(`Удалить трек «${t.title || 'Трек'}»?`)) return;
+  try {
+    await api('/api/tracks/' + encodeURIComponent(t.id), { method: 'DELETE' });
+    await refreshMe();
+    renderTrackList(S.me, true, $('pTracks'));
+    toast('Трек удалён');
+  } catch (err) {
+    toast('Не удалось удалить: ' + err.message, true);
+  }
+}
+
+function playList(owner, idx) {
+  S.playlist = (owner.tracks || []).slice();
+  S.playOwner = owner.username;
+  loadTrack(idx, true);
+}
+
+function loadTrack(i, play) {
+  const t = S.playlist[i];
+  if (!t) return;
+  S.trackIdx = i;
+  const p = $('player');
+  p.src = t.url;
+  $('mTitle').textContent = t.title || 'Трек';
+  $('mArtist').textContent = t.artist || '';
+  $('mCover').innerHTML = t.cover ? `<img src="${esc(t.cover)}" alt="">` : '♪';
+  $('mini').classList.add('on');
+  if (play) {
+    p.play().catch(() => toast('Нажмите ▶ в плеере, чтобы начать воспроизведение', true));
+  }
+  updatePlayIcon();
+  updateMediaSession();
+  refreshTrackViews();
+}
+
+function togglePlay() {
+  const p = $('player');
+  if (!p.src) {
+    if (S.playlist.length) loadTrack(Math.max(0, S.trackIdx), true);
+    return;
+  }
+  if (p.paused) p.play().catch(() => {});
+  else p.pause();
+}
+
+function next() {
+  if (!S.playlist.length) return;
+  let i = S.trackIdx + 1;
+  if (i >= S.playlist.length) {
+    if (S.repeat === 1) i = 0;
+    else { $('player').pause(); return; }
+  }
+  loadTrack(i, true);
+}
+
+function prev() {
+  const p = $('player');
+  if (p.currentTime > 3) { p.currentTime = 0; return; }
+  let i = S.trackIdx - 1;
+  if (i < 0) {
+    if (S.repeat !== 1) { p.currentTime = 0; return; }
+    i = S.playlist.length - 1;
+  }
+  loadTrack(i, true);
+}
+
+function updatePlayIcon() {
+  $('mPlay').textContent = $('player').paused ? '▶' : '⏸';
+}
+
+function updateMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const t = S.playlist[S.trackIdx];
+  if (!t) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: t.title || 'Трек',
+    artist: t.artist || '',
+    album: 'Квантограм',
+    artwork: t.cover ? [{ src: t.cover, sizes: '512x512', type: 'image/jpeg' }] : []
+  });
+}
+
+(function bindPlayer() {
+  const p = $('player');
+  p.addEventListener('play', updatePlayIcon);
+  p.addEventListener('pause', updatePlayIcon);
+  p.addEventListener('timeupdate', () => {
+    const pct = p.duration ? (p.currentTime / p.duration) * 100 : 0;
+    $('mBar').style.width = pct + '%';
+  });
+  p.addEventListener('ended', () => {
+    if (S.repeat === 2) { p.currentTime = 0; p.play().catch(() => {}); }
+    else next();
+  });
+  $('mProg').addEventListener('click', e => {
+    if (!p.duration) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    p.currentTime = ((e.clientX - r.left) / r.width) * p.duration;
+  });
+  $('mPlay').addEventListener('click', togglePlay);
+  $('mNext').addEventListener('click', next);
+  $('mPrev').addEventListener('click', prev);
+  $('mRepeat').addEventListener('click', () => {
+    S.repeat = (S.repeat + 1) % 3;
+    const b = $('mRepeat');
+    b.classList.toggle('rep-on', S.repeat > 0);
+    b.textContent = S.repeat === 2 ? '🔂' : '🔁';
+    b.title = ['Повтор выкл', 'Повтор плейлиста', 'Повтор трека'][S.repeat];
+    p.loop = false;
+  });
+  $('mClose').addEventListener('click', () => {
+    p.pause();
+    $('mini').classList.remove('on');
+  });
+
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler('play', () => p.play());
+      navigator.mediaSession.setActionHandler('pause', () => p.pause());
+      navigator.mediaSession.setActionHandler('previoustrack', prev);
+      navigator.mediaSession.setActionHandler('nexttrack', next);
+    } catch (e) {}
+  }
+})();
+
+document.addEventListener('keydown', e => {
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (e.code === 'Space' && tag !== 'INPUT' && tag !== 'TEXTAREA' && S.playlist.length && $('mini').classList.contains('on')) {
+    e.preventDefault();
+    togglePlay();
+  }
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.overlay.on').forEach(o => o.classList.remove('on'));
+    $('viewer').classList.remove('on');
+    hideCtx();
+  }
+});
+
+document.querySelectorAll('[data-close]').forEach(b => {
+  b.addEventListener('click', () => $(b.dataset.close).classList.remove('on'));
+});
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('on'); });
+});
+document.querySelectorAll('[data-theme-val]').forEach(b => {
+  b.addEventListener('click', () => setTheme(b.dataset.themeVal));
+});
+$('themeBtn').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  setTheme(cur === 'dark' ? 'light' : 'dark');
+});
+window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+  if (S.theme === 'system') applyTheme();
+});
+
+$('backBtn').addEventListener('click', () => {
+  if (S.active) S.drafts[S.active.username] = $('msgInp').value;
+  document.body.classList.remove('chat-open');
+});
+$('search').addEventListener('input', renderChats);
+
+window.addEventListener('error', e => toast('Ошибка скрипта: ' + e.message, true));
+window.addEventListener('unhandledrejection', e => toast('Ошибка: ' + (e.reason && e.reason.message || e.reason), true));
+
+applyTheme();
+restoreSession();
+</script>
+</body>
+</html>
