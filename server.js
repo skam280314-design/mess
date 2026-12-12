@@ -1,227 +1,298 @@
-const path = require('path');
-const fs = require('fs');
-const http = require('http');
-const crypto = require('crypto');
 const express = require('express');
-const multer = require('multer');
+const http = require('http');
 const { WebSocketServer } = require('ws');
+const multer = require('multer');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
-const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
-const UPLOAD_DIR = path.join(__dirname, 'uploads');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const app = express();
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
 
-// ---------- БАЗА (JSON-файл; для большой нагрузки потом лучше SQLite/PostgreSQL)
-let db = { users: {}, sessions: {}, messages: [] };
-if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+const ROOT = __dirname;
+const PUB = path.join(ROOT, 'public');
+const UPL = path.join(ROOT, 'uploads');
+const DB_FILE = path.join(ROOT, 'db.json');
+
+fs.mkdirSync(PUB, { recursive: true });
+fs.mkdirSync(UPL, { recursive: true });
+
+let db = { users: {}, tokens: {}, messages: [] };
+if (fs.existsSync(DB_FILE)) {
+  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) { console.error('db parse error', e); }
+}
+db.users ||= {};
+db.tokens ||= {};
+db.messages ||= [];
+
 let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => fs.writeFile(DB_FILE, JSON.stringify(db), () => {}), 300);
+  saveTimer = setTimeout(() => {
+    fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), err => { if (err) console.error('save', err); });
+  }, 200);
 }
 
-const hashPass = (pass, salt) => crypto.scryptSync(pass, salt, 64).toString('hex');
-const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const isUpload = s => typeof s === 'string' && /^\/uploads\/[\w.-]+$/.test(s);
-const SAFE_EXT = /^\.(png|jpe?g|gif|webp|mp4|webm|mov|mp3|m4a|ogg|wav|flac|aac|pdf|txt|zip)$/i;
+const hash = p => crypto.createHash('sha256').update(String(p)).digest('hex');
+const uid = () => crypto.randomBytes(8).toString('hex');
 
-// ---------- HTTP и загрузка файлов
-const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/uploads',
-  (req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); },
-  express.static(UPLOAD_DIR));
-
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, crypto.randomBytes(12).toString('hex') + (SAFE_EXT.test(ext) ? ext : '.bin'));
-    },
-  }),
-  limits: { fileSize: 100 * 1024 * 1024 },
-});
-
-app.post('/api/upload', (req, res) => {
-  upload.single('file')(req, res, err => {
-    if (err) return res.status(400).json({ error: 'Ошибка загрузки (максимум 100 МБ)' });
-    if (!db.sessions[req.headers['x-token']]) {
-      if (req.file) fs.unlink(req.file.path, () => {});
-      return res.status(401).json({ error: 'Нет доступа' });
-    }
-    if (!req.file) return res.status(400).json({ error: 'Нет файла' });
-    const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 200);
-    res.json({ url: '/uploads/' + req.file.filename, name, type: req.file.mimetype, size: req.file.size });
-  });
-});
-
-// ---------- WebSocket
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
-const clients = new Map(); // ws -> username
-
-const onlineSet = () => new Set(clients.values());
-function sendWs(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function sendToUser(username, data) {
-  for (const [ws, u] of clients) if (u === username) sendWs(ws, data);
-}
-function publicUser(u, online) {
+function publicUser(u) {
   return {
-    username: u.username, name: u.name, bio: u.bio, avatar: u.avatar,
-    music: u.music, verified: u.verified, online: online.has(u.username), lastSeen: u.lastSeen,
+    username: u.username,
+    name: u.name || u.username,
+    bio: u.bio || '',
+    avatar: u.avatar || '',
+    tracks: u.tracks || [],
+    online: !!(u.ws && u.ws.readyState === 1),
+    lastSeen: u.lastSeen || 0
   };
 }
-function usersFor(me, online) {
-  const last = {};
-  for (let i = db.messages.length - 1; i >= 0; i--) {
-    const m = db.messages[i];
-    if (m.from !== me && m.to !== me) continue;
-    const p = m.from === me ? m.to : m.from;
-    if (!last[p]) last[p] = { text: m.text || '📎 Файл', time: m.time, fromMe: m.from === me };
-  }
-  return Object.values(db.users)
-    .filter(u => u.username !== me)
-    .map(u => ({ ...publicUser(u, online), last: last[u.username] || null }));
-}
-function broadcastUsers() {
-  const online = onlineSet();
-  for (const [ws, me] of clients) sendWs(ws, { type: 'users', users: usersFor(me, online) });
-}
-function profileChanged(u) {
-  save();
-  sendToUser(u.username, { type: 'me', user: publicUser(u, onlineSet()) });
-  broadcastUsers();
-}
-function startSession(ws, u, token) {
-  if (!token) {
-    token = crypto.randomBytes(32).toString('hex');
-    db.sessions[token] = u.username;
-    save();
-  }
-  ws.token = token;
-  clients.set(ws, u.username);
-  sendWs(ws, { type: 'session', token, me: publicUser(u, onlineSet()) });
-  broadcastUsers();
-}
-function login(ws, msg) {
-  const username = String(msg.username || '').trim().toLowerCase().replace(/^@/, '');
-  const password = String(msg.password || '');
-  if (!/^[a-z0-9_]{3,32}$/.test(username))
-    return sendWs(ws, { type: 'error', message: 'Юзернейм: 3–32 символа (a-z, 0-9, _)' });
-  if (password.length < 4)
-    return sendWs(ws, { type: 'error', message: 'Пароль — минимум 4 символа' });
 
-  let u = db.users[username];
-  if (!u) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    u = db.users[username] = {
-      username, salt, passHash: hashPass(password, salt),
-      name: username, bio: '', avatar: null, music: [], verified: false,
-      created: Date.now(), lastSeen: Date.now(),
-    };
-    save();
-  } else if (!safeEq(u.passHash, hashPass(password, u.salt))) {
-    return sendWs(ws, { type: 'error', message: 'Неверный пароль' });
-  }
-  startSession(ws, u);
+function getUser(username) {
+  return db.users[username] || null;
 }
 
-function handle(ws, msg) {
-  if (msg.type === 'login') return login(ws, msg);
-  if (msg.type === 'auth') {
-    const username = db.sessions[msg.token];
-    if (!username || !db.users[username]) return sendWs(ws, { type: 'auth_failed' });
-    return startSession(ws, db.users[username], msg.token);
-  }
-
-  const me = clients.get(ws);
-  if (!me) return;
-  const user = db.users[me];
-
-  switch (msg.type) {
-    case 'history': {
-      const w = String(msg.with);
-      const list = db.messages
-        .filter(m => (m.from === me && m.to === w) || (m.from === w && m.to === me))
-        .slice(-300);
-      sendWs(ws, { type: 'history', with: w, messages: list });
-      break;
-    }
-    case 'send': {
-      const to = String(msg.to);
-      if (!db.users[to]) break;
-      const text = String(msg.text || '').trim().slice(0, 4000);
-      let file = null;
-      if (msg.file && isUpload(msg.file.url)) {
-        file = {
-          url: msg.file.url,
-          name: String(msg.file.name || 'file').slice(0, 200),
-          type: String(msg.file.type || ''),
-          size: Number(msg.file.size) || 0,
-        };
-      }
-      if (!text && !file) break;
-      const m = { id: crypto.randomUUID(), from: me, to, text, file, time: Date.now() };
-      db.messages.push(m);
-      save();
-      sendToUser(me, { type: 'message', msg: m });
-      if (to !== me) sendToUser(to, { type: 'message', msg: m });
-      broadcastUsers();
-      break;
-    }
-    case 'typing': {
-      const to = String(msg.to);
-      if (db.users[to]) sendToUser(to, { type: 'typing', from: me });
-      break;
-    }
-    case 'save_profile': {
-      user.name = String(msg.name || '').trim().slice(0, 64) || user.username;
-      user.bio = String(msg.bio || '').trim().slice(0, 200);
-      if ('avatar' in msg) user.avatar = isUpload(msg.avatar) ? msg.avatar : null;
-      return profileChanged(user);
-    }
-    case 'add_track': {
-      if (!isUpload(msg.url) || user.music.length >= 100) break;
-      user.music.push({
-        id: crypto.randomUUID(),
-        url: msg.url,
-        title: String(msg.title || '').trim().slice(0, 100) || 'Без названия',
-        artist: String(msg.artist || '').trim().slice(0, 100),
-        cover: isUpload(msg.cover) ? msg.cover : null,
-      });
-      return profileChanged(user);
-    }
-    case 'remove_track': {
-      user.music = user.music.filter(t => t.id !== msg.id);
-      return profileChanged(user);
-    }
-    case 'logout': {
-      delete db.sessions[ws.token];
-      save();
-      ws.close();
-      break;
-    }
+function sendWS(ws, obj) {
+  if (ws && ws.readyState === 1) {
+    try { ws.send(JSON.stringify(obj)); } catch (e) {}
   }
 }
 
-wss.on('connection', ws => {
-  ws.on('message', raw => {
-    let msg;
-    try { msg = JSON.parse(raw); } catch { return; }
-    try { handle(ws, msg); } catch (e) { console.error(e); }
-  });
-  ws.on('close', () => {
-    const name = clients.get(ws);
-    clients.delete(ws);
-    if (name && !new Set(clients.values()).has(name)) {
-      db.users[name].lastSeen = Date.now();
-      save();
-    }
-    broadcastUsers();
-  });
+function broadcastPresence() {
+  const users = Object.values(db.users).map(publicUser);
+  for (const u of Object.values(db.users)) sendWS(u.ws, { type: 'presence', users });
+}
+
+function broadcastMsg(m) {
+  const a = getUser(m.from), b = getUser(m.to);
+  sendWS(a && a.ws, { type: 'updated', msg: m });
+  sendWS(b && b.ws, { type: 'updated', msg: m });
+}
+
+const upload = multer({
+  dest: UPL,
+  limits: { fileSize: 60 * 1024 * 1024 }
 });
 
-server.listen(PORT, () => console.log(`Квантограм запущен: http://localhost:${PORT}`));
+app.use(express.json({ limit: '2mb' }));
+app.use('/uploads', express.static(UPL, { maxAge: '7d' }));
+app.use(express.static(PUB));
+
+function auth(req, res, next) {
+  const token = req.headers['x-token'] || req.query.token;
+  const username = token && db.tokens[token];
+  if (!username || !db.users[username]) return res.status(401).json({ error: 'unauthorized' });
+  req.token = token;
+  req.username = username;
+  req.user = db.users[username];
+  next();
+}
+
+// --- Auth ---
+app.post('/api/login', (req, res) => {
+  const body = req.body || {};
+  const username = String(body.username || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!/^[a-z0-9_]{3,32}$/.test(username)) return res.status(400).json({ error: 'Юзернейм: 3–32 символа, латиница, цифры и _' });
+  if (password.length < 4) return res.status(400).json({ error: 'Пароль короче 4 символов' });
+
+  let u = db.users[username];
+  let created = false;
+  if (!u) {
+    u = db.users[username] = {
+      username,
+      pass: hash(password),
+      name: username,
+      bio: '',
+      avatar: '',
+      tracks: [],
+      lastSeen: 0,
+      ws: null
+    };
+    created = true;
+  } else if (u.pass !== hash(password)) {
+    return res.status(401).json({ error: 'Неверный пароль' });
+  }
+  const token = crypto.randomBytes(24).toString('hex');
+  db.tokens[token] = username;
+  save();
+  res.json({ token, me: publicUser(u), created });
+});
+
+app.post('/api/logout', auth, (req, res) => {
+  delete db.tokens[req.token];
+  save();
+  res.json({ ok: true });
+});
+
+app.get('/api/me', auth, (req, res) => {
+  res.json(publicUser(req.user));
+});
+
+app.get('/api/users', auth, (req, res) => {
+  res.json(Object.values(db.users).map(publicUser));
+});
+
+app.get('/api/history/:username', auth, (req, res) => {
+  const me = req.username;
+  const other = req.params.username;
+  if (!db.users[other]) return res.status(404).json({ error: 'not found' });
+  const list = db.messages
+    .filter(m => (m.from === me && m.to === other) || (m.from === other && m.to === me))
+    .map(m => ({ ...m, read: m.from === me ? !!m.read : true }));
+  res.json(list);
+});
+
+app.post('/api/profile', auth, (req, res) => {
+  const u = req.user;
+  const b = req.body || {};
+  if (typeof b.name === 'string') u.name = b.name.slice(0, 64);
+  if (typeof b.bio === 'string') u.bio = b.bio.slice(0, 200);
+  if (typeof b.avatar === 'string') u.avatar = b.avatar;
+  save();
+  broadcastPresence();
+  res.json(publicUser(u));
+});
+
+app.post('/api/tracks', auth, (req, res) => {
+  const u = req.user;
+  const b = req.body || {};
+  if (!b.url) return res.status(400).json({ error: 'no url' });
+  const track = {
+    id: uid(),
+    url: String(b.url),
+    title: String(b.title || 'Трек').slice(0, 120),
+    artist: String(b.artist || u.name || u.username).slice(0, 120),
+    cover: String(b.cover || '')
+  };
+  u.tracks = u.tracks || [];
+  u.tracks.push(track);
+  save();
+  broadcastPresence();
+  res.json(track);
+});
+
+app.delete('/api/tracks/:id', auth, (req, res) => {
+  const u = req.user;
+  u.tracks = (u.tracks || []).filter(t => t.id !== req.params.id);
+  save();
+  broadcastPresence();
+  res.json({ ok: true });
+});
+
+app.post('/api/upload', auth, upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'no file' });
+  const ext = (path.extname(req.file.originalname) || '').toLowerCase().slice(0, 10);
+  const safeExt = /^\.[a-z0-9]{1,10}$/.test(ext) ? ext : '';
+  const name = req.file.filename + safeExt;
+  fs.renameSync(req.file.path, path.join(UPL, name));
+  res.json({ url: '/uploads/' + name, name: req.file.originalname || 'file' });
+});
+
+// --- WebSocket ---
+wss.on('connection', (ws, req) => {
+  let token = '';
+  let username = '';
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    token = url.searchParams.get('token') || '';
+    username = db.tokens[token] || '';
+  } catch (e) {}
+
+  if (!username || !db.users[username]) {
+    try { ws.close(4001, 'auth'); } catch (e) {}
+    return;
+  }
+
+  const u = db.users[username];
+  u.ws = ws;
+  u.lastSeen = Date.now();
+  save();
+  broadcastPresence();
+
+  ws.on('message', raw => {
+    let d;
+    try { d = JSON.parse(raw.toString()); } catch (e) { return; }
+
+    switch (d.type) {
+      case 'send': {
+        const to = String(d.to || '');
+        if (!db.users[to]) return;
+        const msg = {
+          id: uid(),
+          from: username,
+          to,
+          text: String(d.text || '').slice(0, 4000),
+          file: d.file || null,
+          time: Date.now(),
+          read: false,
+          deleted: false,
+          edited: false
+        };
+        db.messages.push(msg);
+        save();
+        sendWS(u.ws, { type: 'message', msg });
+        const rec = db.users[to];
+        sendWS(rec.ws, { type: 'message', msg });
+        break;
+      }
+      case 'read': {
+        const other = String(d.with || '');
+        const ids = [];
+        for (const m of db.messages) {
+          if (m.from === other && m.to === username && !m.read) {
+            m.read = true;
+            ids.push(m.id);
+          }
+        }
+        if (ids.length) {
+          save();
+          const rec = db.users[other];
+          sendWS(rec && rec.ws, { type: 'read', by: username, ids });
+          sendWS(u.ws, { type: 'read', by: username, ids });
+        }
+        break;
+      }
+      case 'edit': {
+        const m = db.messages.find(x => x.id === d.id && x.from === username && !x.deleted);
+        if (!m) return;
+        m.text = String(d.text || '').slice(0, 4000);
+        m.edited = true;
+        save();
+        broadcastMsg(m);
+        break;
+      }
+      case 'delete': {
+        const m = db.messages.find(x => x.id === d.id && x.from === username);
+        if (!m) return;
+        m.deleted = true;
+        m.text = '';
+        m.file = null;
+        save();
+        broadcastMsg(m);
+        break;
+      }
+      case 'typing': {
+        const rec = db.users[d.to];
+        sendWS(rec && rec.ws, { type: 'typing', from: username });
+        break;
+      }
+    }
+  });
+
+  ws.on('close', () => {
+    u.ws = null;
+    u.lastSeen = Date.now();
+    save();
+    broadcastPresence();
+  });
+
+  ws.on('error', () => {});
+});
+
+// --- Запуск ---
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+  console.log(`Квантограм запущен: http://localhost:${PORT}`);
+});
